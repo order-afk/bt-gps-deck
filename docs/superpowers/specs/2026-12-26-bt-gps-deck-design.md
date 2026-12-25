@@ -1,0 +1,135 @@
+# bt-gps-deck: design
+
+Date: 2026-12-26. Status: approach A approved by Emir in chat. Items marked **[call]** were
+decided while writing this down and can still be changed.
+
+## Why
+
+A Huawei MatePad T8 should work as the navigation screen of a 2015 Renault Symbol, without buying
+a head unit. The tablet has no usable GPS: Huawei lists GPS as not supported on the KOB2-W09. The
+phone in the car, a Poco X7 Pro, has a good one.
+
+So the phone sends its position to the tablet over Bluetooth, and the tablet hands it to
+Organic Maps, which already does the map, the search, the offline routes and the voice guidance.
+
+## Goals
+
+- Get in, start the car, and the tablet shows a live position without touching the phone, and with
+  at most one tap on the tablet.
+- Works with no internet on either device.
+- When the position is old, the driver sees that. The map never moves on made-up data.
+- When the car is parked, neither device keeps losing battery.
+
+## Not goals
+
+- Our own map, search, routing or live traffic.
+- Wi-Fi transport, cloud, accounts, analytics.
+- Root, extra hardware, Google services on the tablet.
+
+It has failed, even if it technically works, if the driver has to fiddle with it before each trip
+or if it shows a confident but stale position.
+
+## Devices
+
+| | Tablet ("deck") | Phone ("sender") |
+|---|---|---|
+| Model | MatePad T8 KOB2-W09, 2 GB RAM, 1280x800 landscape | Poco X7 Pro |
+| System | Android 10 (API 29), EMUI 10.1, no Google services | HyperOS, recent Android |
+| Power | micro-USB 5 V / 1 A from the 12 V socket | own battery or its own charger |
+| Sound | 3.5 mm to the car's AUX input | not used |
+
+## Approaches considered
+
+| | Trade-off | Result |
+|---|---|---|
+| **A. Bridge + Organic Maps** | Small amount of code, fully offline. No live traffic; needs a one-time developer setting on the tablet. | **Picked** |
+| B. Our own navigation app | Full control of the look. Also means building search, offline routes and map data. | Later, if ever. The bridge is reused as is. |
+| C. Open Headunit (Android Auto) | Live traffic, no code. Wireless works only on some devices, and Android Auto 17.4 broke several ways to connect. | Not picked |
+
+If B becomes interesting: Organic Maps publishes an Android SDK with its renderer, offline search and
+routing. It does not promise a stable API.
+
+## How it works
+
+```
+Poco X7 Pro                              MatePad T8
+:phone app                               :deck app
+real GPS, 1 Hz  -- Bluetooth RFCOMM -->  checks, filters, shows state
+                                         |
+                                         v
+                                         Android test provider "gps"
+                                         |
+                                         v
+                                         Organic Maps (map, route, voice)
+```
+
+- **The tablet calls, the phone answers. [call]** The deck retries while the car has power. The phone
+  runs nothing between trips; the incoming Bluetooth link wakes it.
+- **Neither app has the `INTERNET` permission.** This is checked on the built APKs. It is why there is
+  no Wi-Fi fallback: a TCP socket would need that permission.
+- **Paired devices only**, over a secure RFCOMM channel. The position goes nowhere else.
+- **No shared clock.** The sender states how old a fix is in milliseconds. The deck adds the time since it
+  arrived, measured on its own monotonic clock.
+
+## Rules with exact values
+
+| Rule | Value |
+|---|---|
+| Send rate | 1 position per second, plus 1 heartbeat per second with the state of the phone's GPS |
+| Signal | live up to 3 s old, warning after 3 s, lost after 8 s |
+| When lost | stop feeding the test provider. Never repeat an old position. |
+| Reconnect | after 1, 2, 4, 8, then every 15 s, for as long as the car has power |
+| Jump filter **[call]** | drop a fix that implies more than 70 m/s, unless three in a row agree with each other or the last good fix is more than 8 s old |
+| Parked | external power gone for 30 s, cancellable, then stop the bridge and release the wake lock. Power coming back cancels it. |
+| Battery heat | warn at 45.0 °C, clear below 43.0 °C **[call]**. Never turn off the map while driving. |
+| Touch targets | at least 56 dp |
+| Memory **[call]** | deck at most 80 MB PSS, since Organic Maps runs beside it on 2 GB |
+
+## Deck screen
+
+```
++----------------------------------------------------------+
+|  ● Canlı · 1 sn        Poco X7 Pro              31 °C    |
+|                                                          |
+|     72                 +------------------------------+  |
+|     km/sa              |         HARİTAYI AÇ          |  |
+|                        +------------------------------+  |
+|                        |     Ev      |  Kayıtlı yer   |  |
+|                        +------------------------------+  |
++----------------------------------------------------------+
+```
+
+- Turkish UI, all text in string resources. **[call]**
+- The deck can be chosen as the tablet's home app, so it is on screen when the tablet wakes. **[call]**
+- A place is saved with "save this position" or by typing coordinates. **[call]**
+
+## What was checked, and what still needs the real devices
+
+Checked on 2026-12-26 in the source of Organic Maps (`f4ef8a9`) and in the Android documentation:
+
+- Organic Maps listens to every enabled system location provider. No code that rejects a mock position
+  was found in its Android sources.
+- `om://route?sll=…&saddr=…&dll=…&daddr=…&type=vehicle` needs all five values in that order. It
+  builds the route from a fixed point, not from "my position", and Organic Maps then turns off following.
+  So this link alone probably does not reach running guidance in one tap.
+- `ACTION_POWER_CONNECTED` does not reach a closed app. `ACTION_ACL_CONNECTED` does.
+- On the phone, a location service started from the background needs `ACCESS_BACKGROUND_LOCATION` and an
+  allowed reason to start. A companion device association is one; from API 36 it also reports
+  classic Bluetooth connections.
+- The `ProviderProperties` form of `addTestProvider` does not exist on API 29. Use the long form.
+
+Not proven until tried, most dangerous first:
+
+1. HyperOS lets the sender wake up when the tablet connects.
+2. EMUI keeps the deck running behind Organic Maps for a whole trip.
+3. Organic Maps follows the mock position smoothly on this tablet.
+4. EMUI lets another app be the home app.
+5. A Turkish voice works. The tablet has no Google voice. Organic Maps lists eSpeak for Turkish, and
+   does not list RHVoice, its own recommendation.
+
+Items 1 to 3 are tried at the end of Phase 1, before anything is built on top.
+
+## Left to the builder
+
+Wire encoding, service structure, how the phone is woken (companion device, Bluetooth broadcast or
+both), how the deck starts when power returns, and the visual style of the deck.
