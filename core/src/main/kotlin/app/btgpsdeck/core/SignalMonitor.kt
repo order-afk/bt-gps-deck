@@ -1,0 +1,65 @@
+package app.btgpsdeck.core
+
+/** Only [LIVE] and [WARNING] have a position that may be shown or published. */
+enum class SignalState {
+    /** Not connected, and no position that is still fresh. */
+    NO_LINK,
+
+    /** Connected, but this connection has not brought a position yet. */
+    WAITING,
+    LIVE,
+    WARNING,
+
+    /** Connected, but the last position is too old to use. */
+    LOST,
+}
+
+/**
+ * Says how far the driver can trust the last position. Times are milliseconds on the deck's own monotonic
+ * clock. Not thread safe.
+ */
+class SignalMonitor {
+    private var connected = false
+    private var measuredAtMs: Long? = null
+
+    /** The last position of this connection. Null until one arrives, as the sender may count from 0 again. */
+    private var lastSeq: Long? = null
+
+    fun onConnected(nowMs: Long) {
+        connected = true
+        lastSeq = null
+    }
+
+    fun onFrame(frame: Frame, nowMs: Long) {
+        if (frame !is Frame.Position) return
+        if (lastSeq?.let { frame.seq <= it } == true) return
+        lastSeq = frame.seq
+        measuredAtMs = frame.fix.measuredAtMs(nowMs)
+    }
+
+    fun onDisconnected(nowMs: Long) {
+        connected = false
+    }
+
+    fun stateAt(nowMs: Long): SignalState {
+        val ageMs = measuredAtMs?.let { nowMs - it }
+        return when {
+            ageMs != null && ageMs <= WARNING_AFTER_MS -> SignalState.LIVE
+            ageMs != null && ageMs <= LOST_AFTER_MS -> SignalState.WARNING
+            !connected -> SignalState.NO_LINK
+            lastSeq == null -> SignalState.WAITING
+            else -> SignalState.LOST
+        }
+    }
+
+    companion object {
+        const val WARNING_AFTER_MS = 3000L
+        const val LOST_AFTER_MS = 8000L
+    }
+}
+
+/**
+ * When a fix that arrives at [nowMs] was measured, on the deck's clock. Every age above the limit is equally
+ * lost, so it is capped there: an absurd one must not overflow and look fresh.
+ */
+internal fun Fix.measuredAtMs(nowMs: Long): Long = nowMs - ageMs.coerceIn(0, SignalMonitor.LOST_AFTER_MS + 1)
