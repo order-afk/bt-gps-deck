@@ -136,10 +136,12 @@ stop these apps. This is the hardest phase and carries the largest unknowns, so 
 **Files:**
 - Create: `phone/src/main/java/app/btgpsdeck/phone/`, `deck/src/main/java/app/btgpsdeck/deck/link/`,
   `deck/src/main/java/app/btgpsdeck/deck/location/`
-- Modify: both manifests, `docs/DEVICE_CHECKLIST.md`
+- Modify: both manifests, `docs/DEVICE_CHECKLIST.md`, and in `:core` the frames, their format and `SignalMonitor`
 
 **Interfaces:**
 - Consumes: everything in `app.btgpsdeck.core`.
+- Changes there: `Frame` gains `val sentAtMs: Long`, the phone's `SystemClock.elapsedRealtime()` when the frame was
+  sent. Both frame types carry it, and the format version goes up.
 - Produces, in `app.btgpsdeck.deck`:
 
 ```kotlin
@@ -159,6 +161,15 @@ class DeckLinkService : Service() { companion object { val state: StateFlow<Deck
 - The phone runs no service and requests no location while no tablet is connected.
 - The design lists the platform limits already checked. Verify others in the documentation, not from memory.
 - `MockGpsSink` stays minimal here: publish while live or warning, stop when lost.
+- Extra time in Bluetooth is part of a position's age everywhere: in the signal state and in the published
+  `Location`. Compare within one connection only, because the phone's uptime starts again when it restarts.
+
+**Tests in `:core`:**
+- [ ] A steady delivery time of 200 ms adds nothing to the age.
+- [ ] After one frame with normal delivery, a position with `ageMs = 0` that was held up 3001 ms longer is
+      `WARNING` on arrival, and one held up 8001 ms longer is `LOST`. The next frame on time is `LIVE` again.
+- [ ] A held-up position does not become `LIVE` when the connection ends right after it.
+- [ ] After a new connection to a restarted phone, whose uptime begins near 0, a position is `LIVE`.
 
 **Tests, with fake transports and a fake clock:**
 - [ ] A drop in the middle of a frame, then a reconnect: positions continue, delays follow `ReconnectPolicy`, and
@@ -166,7 +177,8 @@ class DeckLinkService : Service() { companion object { val state: StateFlow<Deck
 - [ ] Bluetooth off, then on: the bridge reconnects by itself.
 - [ ] `DISABLED` and `NO_PERMISSION` from the phone reach `DeckState.phoneGps` within one heartbeat.
 - [ ] Once the signal is `LOST`, the sink is stopped and gets nothing until a new fix arrives.
-- [ ] A published `Location` has time, elapsed time and accuracy. Missing speed or bearing stays missing.
+- [ ] A published `Location` has time, elapsed time and accuracy. Missing speed or bearing stays missing. For a
+      position held up 2000 ms in Bluetooth, the elapsed time is 2000 ms earlier.
 - [ ] A `SecurityException` from the test provider gives `NOT_ALLOWED`, not a crash.
 - [ ] When the tablet disconnects, the phone stops its GPS request, wake lock and service within 30 s.
 
