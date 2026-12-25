@@ -43,10 +43,16 @@ BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, when i
 - [ ] 30 minutes of driving with Organic Maps in front: note every drop and how long it lasted.
 - [ ] Walk away with the phone until the tablet says "Sinyal kayboldu" or "Telefon aranıyor…", come back: it recovers.
 
-Two more that no emulator can show:
+More that only the real devices can show:
 
 - [ ] Turn Bluetooth off and on, once on the tablet and once on the phone: it recovers both times.
+- [ ] While it is live, turn location off on the phone: the tablet says so within a few seconds. Turn it on again: live.
+- [ ] Take away the phone app's location permission, then open BT GPS Telefon once: the tablet names the missing
+      permission. Set it back to "always": live again.
 - [ ] Take the tablet off the charger and turn the screen off. After a minute the notifications of both apps are gone.
+
+Unplug the tablet when you are done, also at home. As long as it has power it counts as driving, and the phone's GPS
+keeps running.
 
 ### Afterwards
 

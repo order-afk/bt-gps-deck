@@ -1,5 +1,6 @@
 package app.btgpsdeck.deck.location
 
+import android.annotation.SuppressLint
 import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
@@ -60,7 +61,8 @@ class MockGpsSink(
         }
     }
 
-    // The class with these two constants is deprecated, but its replacement is newer than API 29.
+    // Lint wants the constants of ProviderProperties. They have the same values, but that class is newer than API 29.
+    @SuppressLint("WrongConstant")
     @Suppress("DEPRECATION")
     private fun addProvider() {
         try {
