@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+local.properties
+captures/
+
+# Only the debug key is shared. Release keys never enter git.
+*.jks
+*.keystore
+!keystore/debug.keystore

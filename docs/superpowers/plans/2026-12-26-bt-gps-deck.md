@@ -100,28 +100,28 @@ class JumpFilter { fun accept(fix: Fix, nowMs: Long): Boolean }
 state follows its age until it is lost, then becomes `NO_LINK`.
 
 **Tests in `:core`:**
-- [ ] Round trip of both frame types, with and without the optional fields. The format carries a version.
-- [ ] `feed` gives the same frames whether bytes arrive whole, one at a time, or two frames at once.
-- [ ] A corrupted frame is dropped and the next good one is decoded. Endless garbage does not grow memory.
-- [ ] NaN, latitude 91, longitude 181 and negative accuracy never become a `Position`.
-- [ ] Total age of 3000 is `LIVE`, 3001 `WARNING`, 8000 `WARNING`, 8001 `LOST`. A fix sent with
+- [x] Round trip of both frame types, with and without the optional fields. The format carries a version.
+- [x] `feed` gives the same frames whether bytes arrive whole, one at a time, or two frames at once.
+- [x] A corrupted frame is dropped and the next good one is decoded. Endless garbage does not grow memory.
+- [x] NaN, latitude 91, longitude 181 and negative accuracy never become a `Position`.
+- [x] Total age of 3000 is `LIVE`, 3001 `WARNING`, 8000 `WARNING`, 8001 `LOST`. A fix sent with
       `ageMs = 2000` turns `WARNING` 1001 ms after it arrives.
-- [ ] After a disconnect, a position 2000 ms old is still `LIVE`; above 8000 ms the state is `NO_LINK`.
-- [ ] Heartbeats alone never make an old position `LIVE`.
-- [ ] After `seq` 500, a new connection starting at `seq` 0 is accepted.
-- [ ] Speed 0 with no bearing stays `LIVE`.
-- [ ] `delayMs(0..5)` is 1000, 2000, 4000, 8000, 15000, 15000.
-- [ ] `JumpFilter`: 60 m/s passes, 80 m/s is dropped, the third of three agreeing fixes passes, and any fix
+- [x] After a disconnect, a position 2000 ms old is still `LIVE`; above 8000 ms the state is `NO_LINK`.
+- [x] Heartbeats alone never make an old position `LIVE`.
+- [x] After `seq` 500, a new connection starting at `seq` 0 is accepted.
+- [x] Speed 0 with no bearing stays `LIVE`.
+- [x] `delayMs(0..5)` is 1000, 2000, 4000, 8000, 15000, 15000.
+- [x] `JumpFilter`: 60 m/s passes, 80 m/s is dropped, the third of three agreeing fixes passes, and any fix
       passes when the last good one is more than 8000 ms old.
 
 **Build and CI:**
-- [ ] `scripts/qa-gate.sh` runs unit tests, lint and both release builds, then checks the merged permissions and
+- [x] `scripts/qa-gate.sh` runs unit tests, lint and both release builds, then checks the merged permissions and
       dex contents of both APKs for the two forbidden groups. Prove once that it fails when `INTERNET` is
       added, then remove it.
-- [ ] CI runs the gate on every pull request, without path filters, and uploads both debug APKs.
-- [ ] Debug builds are always signed with the committed `keystore/debug.keystore`, so a new CI build installs over
+- [x] CI runs the gate on every pull request, without path filters, and uploads both debug APKs.
+- [x] Debug builds are always signed with the committed `keystore/debug.keystore`, so a new CI build installs over
       the last one. Release keys stay out of git.
-- [ ] Both apps start and show an empty Compose screen with their name. Nothing more.
+- [x] Both apps start and show an empty Compose screen with their name. Nothing more.
 
 **Out of scope:** Bluetooth, location, services, real screens.
 
@@ -136,10 +136,12 @@ stop these apps. This is the hardest phase and carries the largest unknowns, so 
 **Files:**
 - Create: `phone/src/main/java/app/btgpsdeck/phone/`, `deck/src/main/java/app/btgpsdeck/deck/link/`,
   `deck/src/main/java/app/btgpsdeck/deck/location/`
-- Modify: both manifests, `docs/DEVICE_CHECKLIST.md`
+- Modify: both manifests, `docs/DEVICE_CHECKLIST.md`, and in `:core` the frames, their format and `SignalMonitor`
 
 **Interfaces:**
 - Consumes: everything in `app.btgpsdeck.core`.
+- Changes there: `Frame` gains `val sentAtMs: Long`, the phone's `SystemClock.elapsedRealtime()` when the frame was
+  sent. Both frame types carry it, and the format version goes up.
 - Produces, in `app.btgpsdeck.deck`:
 
 ```kotlin
@@ -159,6 +161,15 @@ class DeckLinkService : Service() { companion object { val state: StateFlow<Deck
 - The phone runs no service and requests no location while no tablet is connected.
 - The design lists the platform limits already checked. Verify others in the documentation, not from memory.
 - `MockGpsSink` stays minimal here: publish while live or warning, stop when lost.
+- Extra time in Bluetooth is part of a position's age everywhere: in the signal state and in the published
+  `Location`. Compare within one connection only, because the phone's uptime starts again when it restarts.
+
+**Tests in `:core`:**
+- [ ] A steady delivery time of 200 ms adds nothing to the age.
+- [ ] After one frame with normal delivery, a position with `ageMs = 0` that was held up 3001 ms longer is
+      `WARNING` on arrival, and one held up 8001 ms longer is `LOST`. The next frame on time is `LIVE` again.
+- [ ] A held-up position does not become `LIVE` when the connection ends right after it.
+- [ ] After a new connection to a restarted phone, whose uptime begins near 0, a position is `LIVE`.
 
 **Tests, with fake transports and a fake clock:**
 - [ ] A drop in the middle of a frame, then a reconnect: positions continue, delays follow `ReconnectPolicy`, and
@@ -166,7 +177,8 @@ class DeckLinkService : Service() { companion object { val state: StateFlow<Deck
 - [ ] Bluetooth off, then on: the bridge reconnects by itself.
 - [ ] `DISABLED` and `NO_PERMISSION` from the phone reach `DeckState.phoneGps` within one heartbeat.
 - [ ] Once the signal is `LOST`, the sink is stopped and gets nothing until a new fix arrives.
-- [ ] A published `Location` has time, elapsed time and accuracy. Missing speed or bearing stays missing.
+- [ ] A published `Location` has time, elapsed time and accuracy. Missing speed or bearing stays missing. For a
+      position held up 2000 ms in Bluetooth, the elapsed time is 2000 ms earlier.
 - [ ] A `SecurityException` from the test provider gives `NOT_ALLOWED`, not a crash.
 - [ ] When the tablet disconnects, the phone stops its GPS request, wake lock and service within 30 s.
 

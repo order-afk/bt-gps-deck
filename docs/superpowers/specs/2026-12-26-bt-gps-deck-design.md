@@ -70,6 +70,11 @@ real GPS, 1 Hz  -- Bluetooth RFCOMM -->  checks, filters, shows state
 - **Paired devices only**, over a secure RFCOMM channel. The position goes nowhere else.
 - **No shared clock.** The sender states how old a fix is in milliseconds. The deck adds the time since it
   arrived, measured on its own monotonic clock.
+- **Time stuck inside Bluetooth counts too.** Every frame also carries the phone's uptime when it was sent. The two
+  uptimes differ by a fixed amount, so the fastest frame of a connection shows what a normal delivery looks like,
+  and anything slower than that is added to the age. Without this, a position held up for 20 s would look live
+  when it arrives. The first frame of a connection has nothing to be compared with. Approved by Emir on
+  2026-12-26, built in Phase 1.
 
 ## Rules with exact values
 
@@ -77,6 +82,7 @@ real GPS, 1 Hz  -- Bluetooth RFCOMM -->  checks, filters, shows state
 |---|---|
 | Send rate | 1 position per second, plus 1 heartbeat per second with the state of the phone's GPS |
 | Signal | live up to 3 s old, warning after 3 s, lost after 8 s |
+| Age of a position | age when sent + extra time in Bluetooth + time since it arrived |
 | When lost | stop feeding the test provider. Never repeat an old position. |
 | Reconnect | after 1, 2, 4, 8, then every 15 s, for as long as the car has power |
 | Jump filter **[call]** | drop a fix that implies more than 70 m/s, unless three in a row agree with each other or the last good fix is more than 8 s old |
