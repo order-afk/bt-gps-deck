@@ -46,6 +46,8 @@ class Bridge(
     private val jumpFilter = JumpFilter()
     private val stateMayChange = Channel<Unit>(Channel.CONFLATED)
     private val bluetoothOn = Channel<Unit>(Channel.CONFLATED)
+    private var lastFailure: String? = null
+    private var failedCalls = 0
 
     /** Runs until it is cancelled. */
     suspend fun run(): Unit = coroutineScope {
@@ -70,7 +72,9 @@ class Bridge(
         try {
             connection = transport.open()
             withTimeoutOrNull(CONNECT_LIMIT_MS) { connection.connect() } ?: throw IOException("connect is stuck")
-            log("connected")
+            log(if (failedCalls == 0) "connected" else "connected after $failedCalls failed calls")
+            lastFailure = null
+            failedCalls = 0
             bluetoothOn.tryReceive() // It is on, so an earlier notice must not cut a later wait short.
             monitor.onConnected(nowMs())
             refresh()
@@ -91,9 +95,9 @@ class Bridge(
                 }
             }
         } catch (e: IOException) {
-            log("no connection: ${e.message}")
+            onFailure("${e.message}")
         } catch (e: SecurityException) {
-            log("no connection: $e")
+            onFailure("$e")
         } finally {
             connection?.close()
             monitor.onDisconnected(nowMs())
@@ -101,6 +105,13 @@ class Bridge(
             refresh()
         }
         return gotFrame
+    }
+
+    /** The same reason is logged only once in a row. A night of failed calls would push the drive out of the log. */
+    private fun onFailure(reason: String) {
+        failedCalls++
+        if (reason != lastFailure) log("no connection: $reason")
+        lastFailure = reason
     }
 
     private fun onFrame(frame: Frame, arrivedAtNanos: Long) {

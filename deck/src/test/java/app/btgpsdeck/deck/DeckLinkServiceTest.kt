@@ -1,6 +1,7 @@
 package app.btgpsdeck.deck
 
 import android.app.Application
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.os.BatteryManager
 import android.os.Looper
@@ -33,6 +34,7 @@ class DeckLinkServiceTest {
     private val realSource = DeckLinkService.findSource
     private val outOfReach = PhoneTransport { throw IOException("out of reach") }
     private lateinit var service: ServiceController<DeckLinkService>
+    private var destroyed = false
 
     private val stopped get() = shadowOf(service.get()).isStoppedBySelf
     private val wakeLockHeld get() = ShadowPowerManager.getLatestWakeLock().isHeld
@@ -45,7 +47,14 @@ class DeckLinkServiceTest {
 
     @After
     fun tearDown() {
+        if (!destroyed) destroy()
         DeckLinkService.findSource = realSource
+    }
+
+    /** Its state is static, so a service that is left running would show up in other tests. */
+    private fun destroy() {
+        service.destroy()
+        destroyed = true
     }
 
     private fun start(plugged: Boolean, intent: Intent? = Intent()) {
@@ -70,7 +79,7 @@ class DeckLinkServiceTest {
         DeckLinkService.findSource = { null }
         start(plugged = true)
         assertTrue(stopped)
-        service.destroy()
+        destroy()
         assertFalse(wakeLockHeld)
         assertNull(TestProviders.enabled)
     }
@@ -98,7 +107,7 @@ class DeckLinkServiceTest {
         assertFalse(stopped)
         pass(1)
         assertTrue(stopped)
-        service.destroy()
+        destroy()
         assertFalse(wakeLockHeld)
         assertNull(TestProviders.enabled)
         assertEquals(DeckState(), DeckLinkService.state.value)
@@ -120,6 +129,37 @@ class DeckLinkServiceTest {
         start(plugged = false, intent = null)
         pass(30)
         assertTrue(stopped)
+    }
+
+    @Test
+    fun `start that comes just before the end is not lost`() {
+        start(plugged = true)
+        event(Intent.ACTION_POWER_DISCONNECTED)
+        service.get().onStartCommand(Intent(), 0, 2)
+        event(Intent.ACTION_SCREEN_OFF)
+        pass(30)
+        // With the newest id, Android refuses to stop the service when yet another start is waiting.
+        assertEquals(2, shadowOf(service.get()).stopSelfResultId)
+    }
+
+    @Test
+    fun `Bluetooth coming back is noticed at once`() {
+        var calls = 0
+        DeckLinkService.findSource = {
+            PositionSource("AA", "Poco") {
+                calls++
+                throw IOException("out of reach")
+            }
+        }
+        start(plugged = true)
+        pass(60)
+        val before = calls
+        app.sendBroadcast(
+            Intent(BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_ON),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(before + 1, calls)
     }
 
     @Test

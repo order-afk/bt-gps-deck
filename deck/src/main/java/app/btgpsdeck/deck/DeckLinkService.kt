@@ -49,6 +49,7 @@ class DeckLinkService : Service() {
     private var bridge: Bridge? = null
     private var bridgeJob: Job? = null
     private var endJob: Job? = null
+    private var lastStartId = 0
     private var plugged = false
     private var screenOn = true
 
@@ -68,6 +69,7 @@ class DeckLinkService : Service() {
 
     /** Runs whenever the deck comes to the screen, and without an intent when the system restarts a killed service. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         val wanted = findSource(this)
         if (wanted == null) {
             stopSelf()
@@ -116,7 +118,9 @@ class DeckLinkService : Service() {
             endJob = scope.launch {
                 delay(DRIVE_END_DELAY_MS)
                 log("the drive is over: no power")
-                stopSelf()
+                endJob = null
+                // Not if the deck was opened in this very moment: onStartCommand is then about to run again.
+                stopSelfResult(lastStartId)
             }
         }
     }

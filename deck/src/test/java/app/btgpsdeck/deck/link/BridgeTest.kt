@@ -23,6 +23,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class BridgeTest {
     private val sink = FakeSink()
+    private val logged = mutableListOf<String>()
 
     private class Setup(val phone: FakePhone, val bridge: Bridge) {
         val state get() = bridge.state.value
@@ -30,7 +31,7 @@ class BridgeTest {
 
     private fun TestScope.startBridge(prepare: FakePhone.() -> Unit = {}): Setup {
         val phone = FakePhone(this).apply(prepare)
-        val bridge = Bridge("Poco", phone, sink, elapsedNanos = { currentTime * 1_000_000 }, log = {})
+        val bridge = Bridge("Poco", phone, sink, elapsedNanos = { currentTime * 1_000_000 }, log = logged::add)
         backgroundScope.launch { bridge.run() }
         runCurrent()
         return Setup(phone, bridge)
@@ -283,5 +284,17 @@ class BridgeTest {
         sink.result = SinkResult.OK
         drive(setup.phone, seconds = 1)
         assertEquals(SinkResult.OK, setup.state.sink)
+    }
+
+    @Test
+    fun `night without the phone does not push the drive out of the log`() = runTest {
+        val setup = startBridge { reachable = false }
+        pass(8 * 3_600_000L)
+        val tries = setup.phone.triesAtMs.size
+        assertEquals(logged.toString(), 1, logged.size)
+
+        setup.phone.reachable = true
+        pass(15_000)
+        assertEquals("connected after $tries failed calls", logged[1])
     }
 }

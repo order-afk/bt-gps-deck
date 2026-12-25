@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import app.btgpsdeck.core.GpsState
 import app.btgpsdeck.core.SignalState
 import app.btgpsdeck.deck.link.PhoneChoice
+import kotlinx.coroutines.delay
 
 /** Only what the bridge needs to be set up and watched. The real deck screen comes in Phase 3. */
 class MainActivity : ComponentActivity() {
@@ -102,6 +104,18 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Status() {
         val state by DeckLinkService.state.collectAsState()
+        if (state.phoneName == null) {
+            Label(stringResource(R.string.stopped), size = 48.sp)
+            BigButton(stringResource(R.string.connect), ::connectOrAsk)
+        } else {
+            Bridge(state)
+        }
+        BigButton(stringResource(R.string.change_phone)) { screen = Screen.ChoosePhone(pairedPhones()) }
+        BigButton(stringResource(R.string.share_log), ::shareLog)
+    }
+
+    @Composable
+    private fun Bridge(state: DeckState) {
         Label(
             stringResource(
                 when (state.signal) {
@@ -115,14 +129,20 @@ class MainActivity : ComponentActivity() {
             size = 48.sp,
         )
         state.phoneName?.let { Label(it) }
+        if (state.signal == SignalState.NO_LINK) {
+            // It searches on, but by now the phone may need a hand.
+            val silent by produceState(false) {
+                delay(HINT_AFTER_MS)
+                value = true
+            }
+            if (silent) Label(stringResource(R.string.phone_silent), WARNING)
+        }
         when (state.phoneGps) {
             GpsState.DISABLED -> Label(stringResource(R.string.gps_disabled), WARNING)
             GpsState.NO_PERMISSION -> Label(stringResource(R.string.gps_no_permission), WARNING)
             GpsState.SEARCHING, GpsState.FIXED, null -> Unit
         }
         if (state.sink == SinkResult.NOT_ALLOWED) Label(stringResource(R.string.mock_not_allowed), WARNING)
-        BigButton(stringResource(R.string.change_phone)) { screen = Screen.ChoosePhone(pairedPhones()) }
-        BigButton(stringResource(R.string.share_log), ::shareLog)
     }
 
     @SuppressLint("MissingPermission") // Only shown when mayUseBluetooth.
@@ -144,6 +164,9 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(send, null))
     }
 }
+
+/** The call that wakes the phone fails and the next one connects, so a healthy phone needs well under a minute. */
+private const val HINT_AFTER_MS = 60_000L
 
 private val WARNING = Color(0xFFFFB74D)
 

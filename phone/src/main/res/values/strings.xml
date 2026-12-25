@@ -3,7 +3,7 @@
     <string name="app_name">BT GPS Telefon</string>
 
     <string name="channel_sender">Tablet bağlantısı</string>
-    <string name="notification_sender">Konum tablete gönderiliyor</string>
+    <string name="notification_sender">Tablet köprüsü çalışıyor</string>
 
     <string name="status_connected">Tablete konum gönderiliyor</string>
     <string name="status_ready">Hazır. Bu uygulamayı açık tutman gerekmiyor, tablet bağlanınca kendiliğinden başlar.</string>

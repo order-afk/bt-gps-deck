@@ -11,7 +11,7 @@ data class DeckState(
     val phoneGps: GpsState? = null,
     /** Null unless [signal] is LIVE or WARNING, so that nobody can show an old position by mistake. */
     val lastFix: Fix? = null,
-    /** Null: no phone chosen yet. */
+    /** Null: the bridge is not running, so nobody is looking for a phone. */
     val phoneName: String? = null,
     /** Whether the map can get positions from us. Null: not tried yet. */
     val sink: SinkResult? = null,
