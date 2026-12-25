@@ -1,1 +1,35 @@
 # bt-gps-deck
+
+Turns an Android tablet without GPS into a car navigation screen. A phone sends its position over Bluetooth, and
+the tablet hands it to [Organic Maps](https://organicmaps.app). Neither app can use the internet.
+
+| Module | What it is | Installed on |
+|---|---|---|
+| `:phone` | sends the position (`app.btgpsdeck.phone`, Android 12 or later) | phone |
+| `:deck` | receives it and feeds Organic Maps (`app.btgpsdeck.deck`, Android 10 or later) | tablet |
+| `:core` | shared rules and wire format, pure Kotlin | |
+
+- Design: [`docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md`](docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md)
+- Plan and progress: [`docs/superpowers/plans/2026-12-26-bt-gps-deck.md`](docs/superpowers/plans/2026-12-26-bt-gps-deck.md)
+- What still has to be tried on the real devices: [`docs/DEVICE_CHECKLIST.md`](docs/DEVICE_CHECKLIST.md)
+
+## Install
+
+Open the latest CI run of a pull request, download `debug-apks`, and install `phone-debug.apk` on the phone and
+`deck-debug.apk` on the tablet. Install a newer build over the old one. Do not uninstall first: that also removes
+the app's permissions and settings.
+
+## Build
+
+Needs JDK 17 or later and an Android SDK in `ANDROID_HOME`.
+
+```bash
+./scripts/qa-gate.sh
+```
+
+This is what CI runs: unit tests, lint, both builds, and a check that no APK has the `INTERNET` permission, Google
+Play services or Firebase.
+
+Debug builds are signed with the committed `keystore/debug.keystore`, which is what lets them install over each
+other. It protects nothing and must never sign a release. Release builds come out unsigned, and release keys stay
+out of git.

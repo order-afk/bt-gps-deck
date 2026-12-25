@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# The one check to run before a pull request: unit tests, lint and builds, then the promises about the APKs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+./gradlew --console=plain test lint assembleRelease assembleDebug
+
+sdk="${ANDROID_HOME:-$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null || true)}"
+aapt2="$(find "$sdk/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)"
+if [[ -z "$aapt2" ]]; then
+    echo "QA gate: aapt2 not found. Set ANDROID_HOME to an Android SDK with build-tools." >&2
+    exit 1
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+failed=0
+
+fail() {
+    echo "  FORBIDDEN: $1"
+    failed=1
+}
+
+# Reads the finished APK, so whatever a library adds to the manifest or the code is seen too.
+check_apk() {
+    local apk="$1" out="$work/$2"
+    mkdir "$out"
+    echo "$apk"
+    "$aapt2" dump permissions "$apk" > "$out/permissions"
+    sed -n "s/^uses-permission.*name='\([^']*\)'.*/  \1/p" "$out/permissions"
+    if grep -q "'android\.permission\.INTERNET'" "$out/permissions"; then
+        fail "android.permission.INTERNET"
+    fi
+
+    unzip -q "$apk" 'classes*.dex' -d "$out"
+    # A class name is stored in a dex file as plain text, like Lcom/google/firebase/FirebaseApp;
+    for group in com/google/android/gms com/google/firebase; do
+        if grep -qaF "L$group/" "$out"/classes*.dex; then
+            fail "${group//\//.}"
+        fi
+    done
+}
+
+# Release is what ships, debug is what gets installed from CI.
+for app in phone deck; do
+    check_apk "$app/build/outputs/apk/release/$app-release-unsigned.apk" "$app-release"
+    check_apk "$app/build/outputs/apk/debug/$app-debug.apk" "$app-debug"
+done
+
+if ((failed)); then
+    echo "QA gate FAILED"
+    exit 1
+fi
+echo "QA gate passed"
