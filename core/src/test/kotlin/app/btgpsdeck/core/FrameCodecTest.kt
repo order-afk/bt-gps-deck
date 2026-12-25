@@ -25,6 +25,12 @@ class FrameCodecTest {
     }
 
     @Test
+    fun `speed 0 at a red light is a measured value, not a missing one`() {
+        val standing = Frame.Position(1, fixAt(speedMps = 0f, bearingDeg = null))
+        assertEquals(listOf(standing), decode(FrameEncoder.encode(standing)))
+    }
+
+    @Test
     fun `heartbeat survives the round trip in every gps state`() {
         for (gps in GpsState.entries) {
             val frame = Frame.Heartbeat(3, gps)
@@ -57,6 +63,13 @@ class FrameCodecTest {
         // The same helper with the current version is accepted, so it was the version that was refused.
         val current = withChecksum(checked.replaceFirst("BG2", "BG1"))
         assertEquals(listOf(heartbeat), decode("\n$current\n".encodeToByteArray()))
+    }
+
+    @Test
+    fun `line with a good checksum but no fields is ignored`() {
+        for (body in listOf("BG1", "BG1,P", "BG1,H,1", "BG1,X,1,2", ",")) {
+            assertEquals(body, emptyList<Frame>(), decode("\n${withChecksum(body)}\n".encodeToByteArray()))
+        }
     }
 
     @Test

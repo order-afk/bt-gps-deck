@@ -65,7 +65,7 @@ private fun parse(line: ByteArray, length: Int): Frame? {
     if (bodyLength <= 0) return null
     if (String(line, bodyLength, CHECKSUM_LENGTH, Charsets.ISO_8859_1) != checksum(line, bodyLength)) return null
     val fields = String(line, 0, bodyLength, Charsets.ISO_8859_1).split(',')
-    if (fields[0] != VERSION) return null
+    if (fields.size < 2 || fields[0] != VERSION) return null
     return when {
         fields[1] == POSITION && fields.size == 10 -> parsePosition(fields)
         fields[1] == HEARTBEAT && fields.size == 4 -> parseHeartbeat(fields)

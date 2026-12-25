@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 ./gradlew --console=plain test lint assembleRelease assembleDebug
 
 sdk="${ANDROID_HOME:-$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null || true)}"
-aapt2="$(find "$sdk/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)"
+aapt2="$(find "$sdk/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1 || true)"
 if [[ -z "$aapt2" ]]; then
     echo "QA gate: aapt2 not found. Set ANDROID_HOME to an Android SDK with build-tools." >&2
     exit 1

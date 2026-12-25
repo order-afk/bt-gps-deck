@@ -28,7 +28,10 @@ class JumpFilter {
         if (good == null || nowMs - good.measuredAtMs > SignalMonitor.LOST_AFTER_MS || reachable(good, seen)) {
             return pass(seen)
         }
-        agreeing = if (lastDropped?.let { reachable(it, seen) } == true) agreeing + 1 else 1
+        val dropped = lastDropped
+        // The phone may send its last fix again while the GPS is silent. That is no second opinion.
+        if (dropped != null && fix.copy(ageMs = dropped.fix.ageMs) == dropped.fix) return false
+        agreeing = if (dropped != null && reachable(dropped, seen)) agreeing + 1 else 1
         lastDropped = seen
         return if (agreeing >= AGREEING_FIXES) pass(seen) else false
     }

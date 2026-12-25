@@ -15,8 +15,8 @@ enum class SignalState {
 }
 
 /**
- * Says how far the driver can trust the last position. Times are milliseconds on the deck's own monotonic
- * clock. Not thread safe.
+ * Says how far the driver can trust the last position. Times are milliseconds on the deck's own clock, which must
+ * keep counting while the device sleeps: `SystemClock.elapsedRealtime()`. Not thread safe.
  */
 class SignalMonitor {
     private var connected = false
@@ -25,11 +25,13 @@ class SignalMonitor {
     /** The last position of this connection. Null until one arrives, as the sender may count from 0 again. */
     private var lastSeq: Long? = null
 
+    /** Call it once nothing more can arrive from the old connection, whose higher numbers would block the new ones. */
     fun onConnected(nowMs: Long) {
         connected = true
         lastSeq = null
     }
 
+    /** Leave out positions that [JumpFilter] dropped. Otherwise the state is about a position nobody gets to see. */
     fun onFrame(frame: Frame, nowMs: Long) {
         if (frame !is Frame.Position) return
         if (lastSeq?.let { frame.seq <= it } == true) return

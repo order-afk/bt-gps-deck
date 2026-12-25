@@ -57,6 +57,15 @@ class JumpFilterTest {
     }
 
     @Test
+    fun `outlier that the phone sends again does not confirm itself`() {
+        filter.accept(fixAt(), 0)
+        for (second in 1..8L) {
+            val repeated = fixAt(northM = 500.0, ageMs = (second - 1) * 1000)
+            assertFalse("after $second s", filter.accept(repeated, second * 1000))
+        }
+    }
+
+    @Test
     fun `agreeing fixes must follow each other`() {
         filter.accept(fixAt(), 0)
         assertFalse(filter.accept(fixAt(northM = 5000.0), 1000))
