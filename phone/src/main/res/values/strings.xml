@@ -1,4 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BT GPS Telefon</string>
+
+    <string name="channel_sender">Tablet bağlantısı</string>
+    <string name="notification_sender">Konum tablete gönderiliyor</string>
+
+    <string name="status_connected">Tablete konum gönderiliyor</string>
+    <string name="status_ready">Hazır. Bu uygulamayı açık tutman gerekmiyor, tablet bağlanınca kendiliğinden başlar.</string>
+    <string name="status_setup">Önce şu ayarlar gerekiyor:</string>
+
+    <string name="step_bluetooth">Yakındaki cihazlar ve bildirim iznini ver</string>
+    <string name="step_location">Konum iznini ver (tam konum)</string>
+    <string name="step_background">Konum iznini \"Her zaman izin ver\" yap</string>
+    <string name="step_battery">Pil kısıtlamasını kaldır</string>
+    <string name="step_tablet">Hangi tablet?</string>
+    <string name="no_paired_tablet">Eşleşmiş cihaz yok. Bluetooth\'u aç, tableti telefonun Bluetooth ayarlarından eşleştir ve buraya dön.</string>
+    <string name="tablet_failed">Tablet seçilemedi. Konum ve Bluetooth açık olsun, tablette Bluetooth ayarları ekranı açıkken yeniden dene.</string>
+    <string name="change_tablet">Tableti değiştir</string>
+
+    <string name="autostart">Uygulama, HyperOS ayarlarını okuyamıyor. Uygulama bilgisinde \"Otomatik başlatma\"yı aç, \"Pil tasarrufu\"nu \"Kısıtlama yok\" yap.</string>
+    <string name="open_app_info">Uygulama bilgisini aç</string>
+    <string name="share_log">Kayıtları paylaş</string>
 </resources>
