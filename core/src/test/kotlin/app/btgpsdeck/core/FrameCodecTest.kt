@@ -5,12 +5,13 @@ import org.junit.Test
 import kotlin.random.Random
 
 class FrameCodecTest {
-    private val full = Frame.Position(7, fixAt(ageMs = 120))
+    private val full = Frame.Position(7, 90_000, fixAt(ageMs = 120))
     private val bare = Frame.Position(
         8,
+        91_000,
         Fix(-33.8568, -151.2153, null, null, null, 12.5f, 0),
     )
-    private val heartbeat = Frame.Heartbeat(9, GpsState.FIXED)
+    private val heartbeat = Frame.Heartbeat(9, 91_500, GpsState.FIXED)
 
     private fun decode(bytes: ByteArray) = FrameDecoder().feed(bytes)
 
@@ -26,14 +27,14 @@ class FrameCodecTest {
 
     @Test
     fun `speed 0 at a red light is a measured value, not a missing one`() {
-        val standing = Frame.Position(1, fixAt(speedMps = 0f, bearingDeg = null))
+        val standing = Frame.Position(1, 0, fixAt(speedMps = 0f, bearingDeg = null))
         assertEquals(listOf(standing), decode(FrameEncoder.encode(standing)))
     }
 
     @Test
     fun `heartbeat survives the round trip in every gps state`() {
         for (gps in GpsState.entries) {
-            val frame = Frame.Heartbeat(3, gps)
+            val frame = Frame.Heartbeat(3, 1000, gps)
             assertEquals(listOf(frame), decode(FrameEncoder.encode(frame)))
         }
     }
@@ -42,6 +43,7 @@ class FrameCodecTest {
     fun `position with the longest possible numbers still fits`() {
         val frame = Frame.Position(
             Long.MAX_VALUE,
+            1L shl 42,
             Fix(
                 latitude = -1.2345678901234567E-300,
                 longitude = -1.2345678901234567E-300,
@@ -57,17 +59,17 @@ class FrameCodecTest {
 
     @Test
     fun `frame of another format version is ignored`() {
-        val other = FrameEncoder.encode(heartbeat).decodeToString().replaceFirst("BG1", "BG2")
+        val other = FrameEncoder.encode(heartbeat).decodeToString().replaceFirst("BG2", "BG1")
         val checked = other.trim().substringBeforeLast('*')
         assertEquals(emptyList<Frame>(), decode("\n${withChecksum(checked)}\n".encodeToByteArray()))
         // The same helper with the current version is accepted, so it was the version that was refused.
-        val current = withChecksum(checked.replaceFirst("BG2", "BG1"))
+        val current = withChecksum(checked.replaceFirst("BG1", "BG2"))
         assertEquals(listOf(heartbeat), decode("\n$current\n".encodeToByteArray()))
     }
 
     @Test
     fun `line with a good checksum but no fields is ignored`() {
-        for (body in listOf("BG1", "BG1,P", "BG1,H,1", "BG1,X,1,2", ",")) {
+        for (body in listOf("BG2", "BG2,P", "BG2,H,1", "BG2,H,1,2", "BG2,X,1,2,3", ",")) {
             assertEquals(body, emptyList<Frame>(), decode("\n${withChecksum(body)}\n".encodeToByteArray()))
         }
     }
@@ -139,7 +141,16 @@ class FrameCodecTest {
             fix.copy(ageMs = -1),
         )
         for (bad in impossible) {
-            assertEquals("$bad", emptyList<Frame>(), decode(FrameEncoder.encode(Frame.Position(1, bad))))
+            assertEquals("$bad", emptyList<Frame>(), decode(FrameEncoder.encode(Frame.Position(1, 0, bad))))
+        }
+    }
+
+    @Test
+    fun `frame with an impossible sending time is ignored`() {
+        for (sentAtMs in listOf(-1, (1L shl 42) + 1, Long.MAX_VALUE)) {
+            for (bad in listOf(full.copy(sentAtMs = sentAtMs), heartbeat.copy(sentAtMs = sentAtMs))) {
+                assertEquals("$bad", emptyList<Frame>(), decode(FrameEncoder.encode(bad)))
+            }
         }
     }
 
@@ -148,8 +159,8 @@ class FrameCodecTest {
         val sent = full.fix.copy(altitudeM = Double.NaN, speedMps = -1f, bearingDeg = 361f)
         val expected = full.fix.copy(altitudeM = null, speedMps = null, bearingDeg = null)
         assertEquals(
-            listOf(Frame.Position(1, expected)),
-            decode(FrameEncoder.encode(Frame.Position(1, sent))),
+            listOf(Frame.Position(1, 0, expected)),
+            decode(FrameEncoder.encode(Frame.Position(1, 0, sent))),
         )
     }
 
