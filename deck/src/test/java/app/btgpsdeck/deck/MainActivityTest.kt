@@ -1,20 +1,58 @@
 package app.btgpsdeck.deck
 
+import android.app.Application
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createEmptyComposeRule()
+
+    private val app: Application = RuntimeEnvironment.getApplication()
+    private val adapter: BluetoothAdapter = app.getSystemService(BluetoothManager::class.java).adapter
+
+    private fun pair(address: String, name: String): BluetoothDevice = adapter.getRemoteDevice(address).also {
+        shadowOf(it).setName(name)
+        shadowOf(it).setBondState(BluetoothDevice.BOND_BONDED)
+    }
 
     @Test
-    fun `app starts and shows its name`() {
-        compose.onNodeWithText(compose.activity.getString(R.string.app_name)).assertIsDisplayed()
+    fun `phone is chosen once and the service starts`() {
+        shadowOf(adapter).setBondedDevices(setOf(pair("AA:BB:CC:DD:EE:01", "Poco"), pair("AA:BB:CC:DD:EE:02", "Kulaklık")))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            assertNull("nothing chosen yet", shadowOf(app).nextStartedService)
+            compose.onNodeWithText("Poco").assertHeightIsAtLeast(56.dp).performClick()
+            compose.onNodeWithText(app.getString(R.string.change_phone)).assertIsDisplayed()
+        }
+        assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(app.getString(R.string.signal_no_link)).assertIsDisplayed()
+        }
+        assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+    }
+
+    @Test
+    fun `without a paired phone it says what to do`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(app.getString(R.string.no_paired_phone)).assertIsDisplayed()
+        }
     }
 }

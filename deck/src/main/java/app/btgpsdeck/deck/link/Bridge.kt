@@ -1,0 +1,161 @@
+package app.btgpsdeck.deck.link
+
+import app.btgpsdeck.core.Fix
+import app.btgpsdeck.core.Frame
+import app.btgpsdeck.core.FrameDecoder
+import app.btgpsdeck.core.JumpFilter
+import app.btgpsdeck.core.ReconnectPolicy
+import app.btgpsdeck.core.SignalMonitor
+import app.btgpsdeck.core.SignalState
+import app.btgpsdeck.core.olderBy
+import app.btgpsdeck.deck.DeckState
+import app.btgpsdeck.deck.LocationSink
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+
+/** A phone out of range is refused after about 5 s. Longer than this, and the connect call itself is stuck. */
+private const val CONNECT_LIMIT_MS = 20_000L
+
+/**
+ * The phone sends something every second. After this long without a frame its last position is lost anyway, so a new
+ * connection can only help. It also wakes a phone app that the system froze or killed without closing the link.
+ */
+private const val SILENCE_LIMIT_MS = SignalMonitor.LOST_AFTER_MS
+
+/**
+ * Keeps calling the phone, and passes on the positions that can be trusted. [elapsedNanos] is
+ * `SystemClock.elapsedRealtimeNanos()`. Not thread safe: use it from one thread, and [run] it only once.
+ */
+class Bridge(
+    phoneName: String,
+    private val transport: PhoneTransport,
+    private val sink: LocationSink,
+    private val elapsedNanos: () -> Long,
+    private val log: (String) -> Unit,
+) {
+    private val mutableState = MutableStateFlow(DeckState(phoneName = phoneName))
+    val state: StateFlow<DeckState> = mutableState.asStateFlow()
+
+    private val monitor = SignalMonitor()
+    private val jumpFilter = JumpFilter()
+    private val stateMayChange = Channel<Unit>(Channel.CONFLATED)
+    private val bluetoothOn = Channel<Unit>(Channel.CONFLATED)
+
+    /** Runs until it is cancelled. */
+    suspend fun run(): Unit = coroutineScope {
+        launch { followTheAge() }
+        var attempt = 0
+        while (true) {
+            if (talkToPhone()) attempt = 0
+            val waitMs = ReconnectPolicy.delayMs(attempt++)
+            if (withTimeoutOrNull(waitMs) { bluetoothOn.receive() } != null) attempt = 0
+        }
+    }
+
+    /** Ends the wait for the next try. */
+    fun onBluetoothOn() {
+        bluetoothOn.trySend(Unit)
+    }
+
+    /** One connection, from the first try to the drop. True: it brought at least one good frame. */
+    private suspend fun talkToPhone(): Boolean {
+        var gotFrame = false
+        var connection: PhoneConnection? = null
+        try {
+            connection = transport.open()
+            withTimeoutOrNull(CONNECT_LIMIT_MS) { connection.connect() } ?: throw IOException("connect is stuck")
+            log("connected")
+            bluetoothOn.tryReceive() // It is on, so an earlier notice must not cut a later wait short.
+            monitor.onConnected(nowMs())
+            refresh()
+
+            val decoder = FrameDecoder()
+            val buffer = ByteArray(1024)
+            var lastFrameAtMs = nowMs()
+            while (true) {
+                val patienceMs = lastFrameAtMs + SILENCE_LIMIT_MS - nowMs()
+                val length = withTimeoutOrNull(patienceMs) { connection.read(buffer) }
+                    ?: throw IOException("phone is silent")
+                if (length < 0) throw IOException("phone closed the connection")
+                val arrivedAtNanos = elapsedNanos()
+                for (frame in decoder.feed(buffer, length)) {
+                    gotFrame = true
+                    lastFrameAtMs = arrivedAtNanos.toMs()
+                    onFrame(frame, arrivedAtNanos)
+                }
+            }
+        } catch (e: IOException) {
+            log("no connection: ${e.message}")
+        } catch (e: SecurityException) {
+            log("no connection: $e")
+        } finally {
+            connection?.close()
+            monitor.onDisconnected(nowMs())
+            mutableState.value = mutableState.value.copy(phoneGps = null)
+            refresh()
+        }
+        return gotFrame
+    }
+
+    private fun onFrame(frame: Frame, arrivedAtNanos: Long) {
+        val nowMs = arrivedAtNanos.toMs()
+        when (frame) {
+            is Frame.Heartbeat -> {
+                monitor.onFrame(frame, nowMs)
+                if (mutableState.value.phoneGps != frame.gps) log("phone GPS: ${frame.gps}")
+                mutableState.value = mutableState.value.copy(phoneGps = frame.gps)
+            }
+            is Frame.Position -> {
+                val fix = frame.fix.olderBy(monitor.extraDeliveryMs(frame, nowMs))
+                if (jumpFilter.accept(fix, nowMs)) {
+                    monitor.onFrame(frame, nowMs)
+                    if (monitor.stateAt(nowMs).isUsable) publish(fix, arrivedAtNanos)
+                }
+            }
+        }
+        refresh()
+    }
+
+    private fun publish(fix: Fix, arrivedAtNanos: Long) {
+        val result = sink.publish(fix, arrivedAtNanos)
+        if (mutableState.value.sink != result) log("mock location: $result")
+        mutableState.value = mutableState.value.copy(lastFix = fix, sink = result)
+    }
+
+    /** A position gets old without any event, so something has to look at the right moment. */
+    private suspend fun followTheAge() {
+        while (true) {
+            val nowMs = nowMs()
+            when (val nextMs = monitor.nextChangeAt(nowMs)) {
+                null -> stateMayChange.receive()
+                else -> withTimeoutOrNull(nextMs - nowMs) { stateMayChange.receive() }
+            }
+            updateSignal()
+        }
+    }
+
+    private fun refresh() {
+        updateSignal()
+        stateMayChange.trySend(Unit)
+    }
+
+    private fun updateSignal() {
+        val old = mutableState.value
+        val signal = monitor.stateAt(nowMs())
+        if (!signal.isUsable && old.lastFix != null) sink.stop()
+        if (signal != old.signal) log("signal: ${old.signal} -> $signal")
+        mutableState.value = old.copy(signal = signal, lastFix = old.lastFix.takeIf { signal.isUsable })
+    }
+
+    private fun nowMs() = elapsedNanos().toMs()
+}
+
+private fun Long.toMs() = this / 1_000_000
+
+private val SignalState.isUsable get() = this == SignalState.LIVE || this == SignalState.WARNING
