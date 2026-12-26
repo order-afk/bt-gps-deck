@@ -1,0 +1,74 @@
+package app.btgpsdeck.deck.setup
+
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
+import app.btgpsdeck.deck.BigButton
+import app.btgpsdeck.deck.Label
+import app.btgpsdeck.deck.R
+import app.btgpsdeck.deck.SetupItem
+import app.btgpsdeck.deck.WARNING
+
+/** The texts for one item: what it is called, what is wrong when it is missing, and the button for that. */
+private class Help(val name: Int, val text: Int, val button: Int)
+
+private fun help(item: SetupItem, context: Context) = when (item) {
+    SetupItem.BLUETOOTH ->
+        Help(R.string.setup_bluetooth, R.string.setup_bluetooth_help, R.string.setup_bluetooth_button)
+    SetupItem.PHONE_CHOSEN -> Help(R.string.setup_phone, R.string.setup_phone_help, R.string.setup_phone_button)
+    SetupItem.LOCATION -> Help(R.string.setup_location, R.string.setup_location_help, R.string.setup_location_button)
+    SetupItem.MOCK_LOCATION_APP -> if (hasDeveloperOptions(context)) {
+        Help(R.string.setup_mock, R.string.setup_mock_help, R.string.setup_mock_button)
+    } else {
+        Help(R.string.setup_mock, R.string.setup_developer_help, R.string.setup_developer_button)
+    }
+    SetupItem.ORGANIC_MAPS -> Help(R.string.setup_maps, R.string.setup_maps_help, R.string.setup_maps_button)
+    SetupItem.TURKISH_VOICE -> Help(R.string.setup_voice, R.string.setup_voice_help, R.string.setup_voice_button)
+    SetupItem.BATTERY_EXEMPTION -> Help(R.string.setup_battery, R.string.setup_battery_help, R.string.setup_battery_button)
+}
+
+fun nameOf(item: SetupItem, context: Context): String = context.getString(help(item, context).name)
+
+/**
+ * Every setting as done or missing. [turkishVoice] is null until the speech engine has answered. [done] is null while
+ * there is nothing to go back to.
+ */
+@Composable
+internal fun SetupScreen(
+    missing: Set<SetupItem>,
+    turkishVoice: Boolean?,
+    open: (Intent) -> Unit,
+    choosePhone: () -> Unit,
+    done: (() -> Unit)?,
+) {
+    val context = LocalContext.current
+    Label(stringResource(R.string.setup), size = 32.sp)
+    if (done != null) BigButton(stringResource(R.string.done), onClick = done)
+    for (item in SetupItem.entries) {
+        val help = help(item, context)
+        val name = stringResource(help.name)
+        val isDone = if (item == SetupItem.TURKISH_VOICE) turkishVoice else item !in missing
+        if (isDone != false) {
+            Label(stringResource(if (isDone == null) R.string.item_checking else R.string.item_done, name))
+            continue
+        }
+        Label(stringResource(R.string.item_missing, name), WARNING)
+        Label(stringResource(help.text))
+        BigButton(stringResource(help.button)) { settingsPage(item, context)?.let(open) ?: choosePhone() }
+        if (item == SetupItem.TURKISH_VOICE) {
+            BigButton(stringResource(R.string.setup_voice_install)) {
+                open(webPage("https://f-droid.org/packages/com.reecedunn.espeak/"))
+            }
+        }
+    }
+
+    Label(stringResource(R.string.setup_by_hand), size = 24.sp)
+    Label(stringResource(R.string.setup_app_launch))
+    // The search finds the setting wherever EMUI keeps it. Its own page cannot be opened from another app.
+    BigButton(stringResource(R.string.setup_app_launch_button)) { open(Intent(Settings.ACTION_SETTINGS)) }
+    Label(stringResource(R.string.setup_map_voice))
+}

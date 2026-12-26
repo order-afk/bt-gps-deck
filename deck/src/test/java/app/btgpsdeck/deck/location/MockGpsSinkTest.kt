@@ -120,6 +120,9 @@ class MockGpsSinkTest {
 @Implements(LocationManager::class)
 class TestProviders {
     @Implementation
+    protected fun isLocationEnabled() = locationOn
+
+    @Implementation
     protected fun addTestProvider(
         name: String, network: Boolean, satellite: Boolean, cell: Boolean, cost: Boolean,
         altitude: Boolean, speed: Boolean, bearing: Boolean, power: Int, accuracy: Int,
@@ -158,6 +161,9 @@ class TestProviders {
     companion object {
         var allowed = true
 
+        /** The tablet's own switch for location. */
+        var locationOn = true
+
         /** Null: there is no such provider. */
         var enabled: Boolean? = null
         var removals = 0
@@ -165,6 +171,7 @@ class TestProviders {
 
         fun reset() {
             allowed = true
+            locationOn = true
             enabled = null
             removals = 0
             locations.clear()

@@ -1,5 +1,6 @@
 package app.btgpsdeck.deck
 
+import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -34,6 +35,8 @@ import kotlinx.coroutines.launch
 
 private const val NOTIFICATION_ID = 1
 private const val CHANNEL_ID = "bridge"
+private const val ALERT_ID = 2
+private const val ALERT_CHANNEL_ID = "alerts"
 
 /** Longer than any drive. The service releases its wake lock itself; this is for the day when that has a bug. */
 private const val WAKE_LOCK_LIMIT_MS = 12 * 60 * 60 * 1000L
@@ -53,6 +56,12 @@ class DeckLinkService : Service() {
     private var lastStartId = 0
     private var plugged = false
     private var screenOn = true
+    private var mockLocationWorked = false
+
+    /** Without this, a loss would show only with the next position. Android calls it on a thread of its own. */
+    private val onMockLocationChoice = AppOpsManager.OnOpChangedListener { _, _ ->
+        scope.launch { bridge?.onSink(sink.open()) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -66,6 +75,9 @@ class DeckLinkService : Service() {
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         plugged = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         registerReceiver(events, events.filter)
+        createAlertChannel()
+        getSystemService(AppOpsManager::class.java)
+            .startWatchingMode(AppOpsManager.OPSTR_MOCK_LOCATION, packageName, onMockLocationChoice)
     }
 
     /** Runs whenever the deck comes to the screen, and without an intent when the system restarts a killed service. */
@@ -91,7 +103,9 @@ class DeckLinkService : Service() {
     override fun onDestroy() {
         log("service ends")
         unregisterReceiver(events)
+        getSystemService(AppOpsManager::class.java).stopWatchingMode(onMockLocationChoice)
         scope.cancel()
+        getSystemService(NotificationManager::class.java).cancel(ALERT_ID)
         sink.close()
         if (wakeLock.isHeld) wakeLock.release()
         mutableState.value = DeckState()
@@ -106,7 +120,12 @@ class DeckLinkService : Service() {
         val bridge = Bridge(wanted.name, wanted.transport, sink, SystemClock::elapsedRealtimeNanos, ::log)
         this.bridge = bridge
         bridgeJob = scope.launch {
-            launch { bridge.state.collect { mutableState.value = it } }
+            launch {
+                bridge.state.collect {
+                    mutableState.value = it
+                    alertIfLost(it.sink)
+                }
+            }
             bridge.run()
         }
     }
@@ -155,18 +174,49 @@ class DeckLinkService : Service() {
         }
     }
 
+    /**
+     * During a drive the map is in front, so a message in the deck alone would not be seen. A choice that was never
+     * made is no alert: then the driver is still in the setup.
+     */
+    private fun alertIfLost(mockLocation: SinkResult?) {
+        val notifications = getSystemService(NotificationManager::class.java)
+        if (mockLocation == SinkResult.OK) {
+            mockLocationWorked = true
+            notifications.cancel(ALERT_ID)
+        } else if (mockLocation == SinkResult.NOT_ALLOWED && mockLocationWorked) {
+            mockLocationWorked = false
+            val text = getString(R.string.alert_mock_lost_text)
+            val alert = Notification.Builder(this, ALERT_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle(getString(R.string.alert_mock_lost))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setContentIntent(openDeck(MainActivity.ACTION_SETUP))
+                .build()
+            notifications.notify(ALERT_ID, alert)
+        }
+    }
+
+    /** High importance: with a sound, and on top of the map. */
+    private fun createAlertChannel() = getSystemService(NotificationManager::class.java).createNotificationChannel(
+        NotificationChannel(
+            ALERT_CHANNEL_ID, getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH,
+        ),
+    )
+
+    private fun openDeck(action: String? = null): PendingIntent = PendingIntent.getActivity(
+        this, 0, Intent(this, MainActivity::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun notification(): Notification {
         val channel = NotificationChannel(
             CHANNEL_ID, getString(R.string.channel_bridge), NotificationManager.IMPORTANCE_LOW,
         )
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle(getString(R.string.notification_bridge))
-            .setContentIntent(open)
+            .setContentIntent(openDeck())
             .setOngoing(true)
             .build()
     }
