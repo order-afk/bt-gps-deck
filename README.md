@@ -45,3 +45,9 @@ Play services or Firebase.
 Debug builds are signed with the committed `keystore/debug.keystore`, which is what lets them install over each
 other. It protects nothing and must never sign a release. Release builds come out unsigned, and release keys stay
 out of git.
+
+## License
+
+Copyright (C) 2026 order-afk
+
+`GPL-3.0-or-later`: GNU General Public License v3.0 or any later version. The full text is in [`LICENSE`](LICENSE).
