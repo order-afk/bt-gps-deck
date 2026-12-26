@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.link.SendingPhone
@@ -193,6 +195,37 @@ class MainActivityTest {
     }
 
     @Test
+    fun `setting changed in a dialog or in the notification shade shows at once`() {
+        TestProviders.locationOn = false
+        ActivityScenario.launch(MainActivity::class.java).use {
+            text(app.getString(R.string.item_missing, app.getString(R.string.setup_battery))).assertExists()
+            shadowOf(app.getSystemService(PowerManager::class.java))
+                .setIgnoringBatteryOptimizations(app.packageName, true)
+            TestProviders.locationOn = true
+            // Neither of the two stops the activity, so there is no onStart afterwards.
+            it.onActivity { activity -> activity.onWindowFocusChanged(true) }
+            for (item in listOf(R.string.setup_battery, R.string.setup_location)) {
+                text(app.getString(R.string.item_done, app.getString(item))).assertExists()
+            }
+        }
+    }
+
+    @Test
+    fun `tap on the alert leads to the setup, whatever was open`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            button(R.string.edit_places).performClick()
+            it.onActivity { activity ->
+                InstrumentationRegistry.getInstrumentation()
+                    .callActivityOnNewIntent(activity, Intent(MainActivity.ACTION_SETUP))
+            }
+            button(R.string.setup_maps_button)
+        }
+        val closed = Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SETUP)
+        ActivityScenario.launch<MainActivity>(closed).use { button(R.string.setup_maps_button) }
+    }
+
+    @Test
     fun `settings page that this tablet does not have is a message, not a crash`() {
         shadowOf(app).checkActivities(true)
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -236,7 +269,7 @@ class MainActivityTest {
             text(app.getString(R.string.coordinates_wrong)).performScrollTo()
             field(R.string.place_coordinates).performTextReplacement("41,0082 28,9784")
             button(R.string.save_place).performClick()
-            button(R.string.done).performClick()
+            button(R.string.back).performClick()
 
             text("Ev").performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
             assertEquals("geo:41.0082,28.9784?q=41.0082,28.9784(Ev)", shadowOf(app).nextStartedActivity.dataString)
@@ -245,7 +278,7 @@ class MainActivityTest {
             // Suggested again, it would replace the home that is already there.
             field(R.string.place_name).assert(hasText(app.getString(R.string.home)).not())
             text(app.getString(R.string.remove_place, "Ev")).performScrollTo().performClick()
-            button(R.string.done).performClick()
+            button(R.string.back).performClick()
             text("Ev").assertDoesNotExist()
         }
     }

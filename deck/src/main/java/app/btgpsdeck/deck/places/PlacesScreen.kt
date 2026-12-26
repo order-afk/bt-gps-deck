@@ -41,14 +41,14 @@ internal fun PlacesScreen(
     here: Fix?,
     save: (Place) -> Unit,
     remove: (String) -> Unit,
-    done: () -> Unit,
+    back: () -> Unit,
 ) {
     val home = stringResource(R.string.home)
     val name = rememberTextFieldState(if (places.isEmpty()) home else "")
     val coordinates = rememberTextFieldState()
     var problem by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    BigButton(stringResource(R.string.done), onClick = done)
+    BigButton(stringResource(R.string.back), onClick = back)
     Field(stringResource(R.string.place_name), name)
     Field(stringResource(R.string.place_coordinates), coordinates)
     if (here == null) {

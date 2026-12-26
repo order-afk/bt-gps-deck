@@ -191,7 +191,7 @@ class DeckLinkService : Service() {
                 .setContentTitle(getString(R.string.alert_mock_lost))
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
-                .setContentIntent(openDeck())
+                .setContentIntent(openDeck(MainActivity.ACTION_SETUP))
                 .build()
             notifications.notify(ALERT_ID, alert)
         }
@@ -204,8 +204,8 @@ class DeckLinkService : Service() {
         ),
     )
 
-    private fun openDeck(): PendingIntent = PendingIntent.getActivity(
-        this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+    private fun openDeck(action: String? = null): PendingIntent = PendingIntent.getActivity(
+        this, 0, Intent(this, MainActivity::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE,
     )
 
     private fun notification(): Notification {

@@ -1,6 +1,7 @@
 package app.btgpsdeck.deck
 
 import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -13,7 +14,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,15 +57,19 @@ class MainActivity : ComponentActivity() {
     private val store: PlaceStore by lazy { SavedPlaces(this) }
     private var screen by mutableStateOf(Screen.STATUS)
 
-    /** Goes up whenever the user comes back, because every setting may have changed in the meantime. */
+    /** Goes up whenever the user comes back from another screen. */
     private var visit by mutableIntStateOf(0)
 
-    private val askForBluetooth = registerForActivityResult(RequestPermission()) { connectOrAsk() }
+    /** Goes up even after a dialog or the notification shade, where settings can change too. */
+    private var look by mutableIntStateOf(0)
+
+    private val askForPermissions = registerForActivityResult(RequestMultiplePermissions()) { connectOrAsk() }
 
     private enum class Screen { STATUS, NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, PLACES }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openSetupIfAsked(intent)
         setContent {
             // Out here, so that no screen starts with an empty list and fills up a moment later.
             val places by store.places.collectAsState(emptyList())
@@ -84,6 +89,20 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         connectOrAsk()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openSetupIfAsked(intent)
+    }
+
+    private fun openSetupIfAsked(intent: Intent) {
+        if (intent.action == ACTION_SETUP) screen = Screen.SETUP
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) look++
     }
 
     private fun connectOrAsk() {
@@ -110,7 +129,7 @@ class MainActivity : ComponentActivity() {
     private fun Content(places: List<Place>) {
         val state by DeckLinkService.state.collectAsState()
         // The service hears about Bluetooth and the mock location app while this screen is open.
-        val missing = remember(visit, state.bluetoothOff, state.sink) { missingSettings(this) }
+        val missing = remember(visit, look, state.bluetoothOff, state.sink) { missingSettings(this) }
         val phoneChosen = SetupItem.PHONE_CHOSEN !in missing
         val back = if (phoneChosen) Screen.STATUS else Screen.SETUP
         BackHandler(screen != Screen.NEEDS_PERMISSION && screen != back) { screen = back }
@@ -119,10 +138,13 @@ class MainActivity : ComponentActivity() {
             Screen.STATUS -> Status(state, places, missing)
             Screen.NEEDS_PERMISSION -> {
                 Label(stringResource(R.string.bluetooth_permission))
-                BigButton(stringResource(R.string.allow)) { askForBluetooth.launch(BLUETOOTH_CONNECT) }
+                BigButton(stringResource(R.string.allow)) {
+                    askForPermissions.launch(arrayOf(BLUETOOTH_CONNECT, POST_NOTIFICATIONS))
+                }
             }
             Screen.SETUP -> {
                 val voice by produceState<Boolean?>(null, visit) {
+                    // Loading the speech engine takes a while, so not after every look.
                     value = null
                     value = hasTurkishVoice(this@MainActivity)
                 }
@@ -132,12 +154,12 @@ class MainActivity : ComponentActivity() {
                     done = { screen = Screen.STATUS }.takeIf { phoneChosen },
                 )
             }
-            Screen.CHOOSE_PHONE -> ChoosePhone(remember(visit, state.bluetoothOff) { pairedPhones() })
+            Screen.CHOOSE_PHONE -> ChoosePhone(remember(visit, look, state.bluetoothOff) { pairedPhones() })
             Screen.PLACES -> PlacesScreen(
                 places, state.lastFix,
                 save = { lifecycleScope.launch { store.save(it) } },
                 remove = { lifecycleScope.launch { store.remove(it) } },
-                done = { screen = Screen.STATUS },
+                back = { screen = Screen.STATUS },
             )
         }
     }
@@ -234,6 +256,11 @@ class MainActivity : ComponentActivity() {
     private fun shareLog() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, eventLog().read())
         startActivity(Intent.createChooser(send, null))
+    }
+
+    companion object {
+        /** Opens the setup, whatever was on the screen before. */
+        internal const val ACTION_SETUP = "app.btgpsdeck.deck.SETUP"
     }
 }
 

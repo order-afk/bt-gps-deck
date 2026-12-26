@@ -248,7 +248,7 @@ class DeckLinkServiceTest {
 
     private val alerts
         get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
-            .map { shadowOf(it).contentTitle }.filter { it == app.getString(R.string.alert_mock_lost) }
+            .filter { shadowOf(it).contentTitle == app.getString(R.string.alert_mock_lost) }
 
     @Test
     fun `losing the mock location choice shows at once, over the map too, even while no position arrives`() {
@@ -259,6 +259,7 @@ class DeckLinkServiceTest {
         chooseAsMockLocationApp(false)
         assertEquals(SinkResult.NOT_ALLOWED, DeckLinkService.state.value.sink)
         assertEquals(1, alerts.size)
+        assertEquals(MainActivity.ACTION_SETUP, shadowOf(alerts.single().contentIntent).savedIntent.action)
 
         chooseAsMockLocationApp(true)
         assertEquals(SinkResult.OK, DeckLinkService.state.value.sink)

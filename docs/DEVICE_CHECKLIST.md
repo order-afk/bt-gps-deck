@@ -97,7 +97,7 @@ Before this, download the maps of Türkiye in Organic Maps and plan one route by
 
 - [ ] While it is live, open the developer options and set the mock location app to nothing. Within 2 seconds
       "Harita artık konum almıyor" comes up on top of whatever is on the screen, with a sound.
-- [ ] Tap it: BT GPS Tablet opens, says what is wrong and names the missing setting.
+- [ ] Tap it: BT GPS Tablet opens the setup, which says "Eksik: Sahte konum uygulaması".
 - [ ] Choose BT GPS Tablet again: the message goes away and the map follows again.
 
 ### Turkish voice
@@ -110,6 +110,9 @@ of Organic Maps was without a Turkish engine, it has stored English and stays wi
 1. **eSpeak NG** (F-Droid, `com.reecedunn.espeak`): small and quick, sounds like a robot.
 2. **SherpaTTS** (F-Droid, `org.woheller69.ttsengine`): sounds more natural, needs more memory and computing. Download one
    Turkish voice inside the app over Wi-Fi: `dfki`, `fahrettin` or `fettah`. After that it needs no internet.
+
+The first start of an engine can take longer than the 10 seconds that the setup waits. If it says "Eksik: Türkçe ses" with
+an engine installed, open the engine's own app once, then the setup again.
 
 | | eSpeak NG | SherpaTTS, voice: ______ |
 |---|---|---|

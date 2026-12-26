@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- For the alert over the map. Needed from Android 13 on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Puts the app into the list of mock location apps. Being the tablet's GPS is its whole purpose. -->
     <uses-permission
         android:name="android.permission.ACCESS_MOCK_LOCATION"

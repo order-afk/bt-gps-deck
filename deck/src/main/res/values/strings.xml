@@ -30,6 +30,7 @@
     <string name="change_phone">Telefonu değiştir</string>
     <string name="share_log">Kayıtları paylaş</string>
     <string name="done">Tamam</string>
+    <string name="back">Geri</string>
     <string name="cannot_open">Bu ekran burada açılmıyor. Tabletin Ayarlar\'ından elle bul.</string>
 
     <string name="open_map">Haritayı aç</string>
