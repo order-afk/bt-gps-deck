@@ -62,3 +62,65 @@ keeps running.
 
 Press "Kayıtları paylaş" in both apps and send both texts. They hold times, drops and what woke the phone. They never
 hold a position. If the phone did not wake, these decide what to try next, so do not clear the app data first.
+
+## Phase 2: Organic Maps handover
+
+Install both APKs of the new CI run over the old ones. Button and menu names of Organic Maps come from its source
+(release 2026.12.23), those of EMUI are from memory.
+
+### Setup screen
+
+Open it with "Eksik ayar: …" or "Kurulum" on the main screen of BT GPS Tablet.
+
+- [ ] The chosen phone and the mock location choice are still there after the update.
+- [ ] Switch each setting off once. It then says "Eksik: …", and "✓ …" again after coming back: Bluetooth, location,
+      mock location app, battery.
+- [ ] Every button opens the page that the text names, above all "Pil kısıtlamasını kaldır" (Android's own question)
+      and "Ses ayarlarını aç". Write down any that says "Bu ekran burada açılmıyor".
+- [ ] "Ayarları aç", then search for "Uygulama başlatma": BT GPS Tablet can be set to manual there. The app cannot
+      read this setting, so it never says whether it is done.
+- [ ] Organic Maps shows "✓". Note where it came from: AppGallery, F-Droid or its website.
+
+### From a place to guidance
+
+Before this, download the maps of Türkiye in Organic Maps and plan one route by car. It keeps the last type of route.
+
+- [ ] "Yer ekle veya sil": save "Ev" with "Şu anki konumu yaz" at home, and a place named `Annem (eski ev) & bahçe` with
+      typed coordinates.
+- [ ] Tap each place on the main screen. Organic Maps opens at the right spot and shows the whole name.
+- [ ] Two taps in Organic Maps are left: "Varış yeri", then "Başla". The very first time it also asks "Kabul Et".
+      Note it if there are more. Android lets no other app take these two away.
+- [ ] While it is already guiding to one place, go back to BT GPS Tablet and tap the other one: the same two taps
+      replace the route.
+
+### Losing the mock location choice
+
+- [ ] While it is live, open the developer options and set the mock location app to nothing. Within 2 seconds
+      "Harita artık konum almıyor" comes up on top of whatever is on the screen, with a sound.
+- [ ] Tap it: BT GPS Tablet opens, says what is wrong and names the missing setting.
+- [ ] Choose BT GPS Tablet again: the message goes away and the map follows again.
+
+### Turkish voice
+
+The tablet has no Google voice. Organic Maps speaks with the tablet's **default** engine, so only one at a time can be
+tried. For each: install it, make it the default in "Ses ayarlarını aç", close Organic Maps completely and open it
+again, set "Sesli Yönlendirme" on and "Ses Dili" to Türkçe, and press "Sesli Yönlendirmeleri Sına". If the first start
+of Organic Maps was without a Turkish engine, it has stored English and stays with it until this is changed by hand.
+
+1. **eSpeak NG** (F-Droid, `com.reecedunn.espeak`): small and quick, sounds like a robot.
+2. **SherpaTTS** (F-Droid, `org.woheller69.ttsengine`): sounds more natural, needs more memory and computing. Download one
+   Turkish voice inside the app over Wi-Fi: `dfki`, `fahrettin` or `fettah`. After that it needs no internet.
+
+| | eSpeak NG | SherpaTTS, voice: ______ |
+|---|---|---|
+| Setup screen says "✓ Türkçe ses" | | |
+| Organic Maps offers Türkçe and the test is heard | | |
+| Heard through the car's speakers over AUX | | |
+| Understood at 100 km/h with the window closed | | |
+| Street names understood | | |
+| "Turn right" comes in time, not after the corner | | |
+| Organic Maps still smooth, bridge without drops for 15 minutes | | |
+
+- [ ] Switch Wi-Fi off and test the voice again.
+- [ ] Keep the better one and uninstall the other. Write down which one and why.
+- [ ] Without any Turkish engine the setup says "Eksik: Türkçe ses" and explains what to install.

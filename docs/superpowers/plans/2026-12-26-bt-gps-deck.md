@@ -211,19 +211,19 @@ leads to guidance quickly, and directions are spoken in Turkish through the car'
 data class Place(val name: String, val latitude: Double, val longitude: Double)
 interface PlaceStore { val places: Flow<List<Place>>; suspend fun save(place: Place); suspend fun remove(name: String) }
 interface MapLauncher { fun openMap(): Boolean; fun openPlace(place: Place): Boolean } // false: not installed
-enum class SetupItem { BLUETOOTH, PHONE_CHOSEN, MOCK_LOCATION_APP, ORGANIC_MAPS, TURKISH_VOICE, BATTERY_EXEMPTION }
+enum class SetupItem { BLUETOOTH, PHONE_CHOSEN, LOCATION, MOCK_LOCATION_APP, ORGANIC_MAPS, TURKISH_VOICE, BATTERY_EXEMPTION }
 ```
 
 **Acceptance:**
-- [ ] The setup screen shows each `SetupItem` as done or missing, with a button to the right settings page.
+- [x] The setup screen shows each `SetupItem` as done or missing, with a button to the right settings page.
       Items the app cannot read, such as EMUI's app launch setting, are shown as instructions.
-- [ ] Losing the mock location choice during a drive shows up as a clear message within 2 s.
-- [ ] Organic Maps from F-Droid and from its own APK are both recognized. Check the package names at the source.
-- [ ] `openPlace` reaches guidance in as few taps as possible. Compare `geo:` with `om://route` in the current
+- [x] Losing the mock location choice during a drive shows up as a clear message within 2 s.
+- [x] Organic Maps from F-Droid and from its own APK are both recognized. Check the package names at the source.
+- [x] `openPlace` reaches guidance in as few taps as possible. Compare `geo:` with `om://route` in the current
       Organic Maps source, use the better one, and write the taps that remain into the checklist.
-- [ ] Coordinates are written with a dot under a Turkish locale: `41.0082,28.9784`.
-- [ ] A name with spaces, `&`, `(` or Turkish letters survives in the link.
-- [ ] The app detects whether a Turkish voice exists and otherwise explains how to install one. The checklist
+- [x] Coordinates are written with a dot under a Turkish locale: `41.0082,28.9784`.
+- [x] A name with spaces, `&`, `(` or Turkish letters survives in the link.
+- [x] The app detects whether a Turkish voice exists and otherwise explains how to install one. The checklist
       compares at least two free engines on the tablet, starting with eSpeak NG.
 
 **Out of scope:** our own voice, our own route calculation, importing places from other apps.
