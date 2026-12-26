@@ -1,11 +1,14 @@
 package app.btgpsdeck.deck
 
+import android.app.AppOpsManager
 import android.app.Application
+import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.os.BatteryManager
 import android.os.Looper
+import android.os.Process
 import app.btgpsdeck.core.SignalState
 import app.btgpsdeck.deck.link.PhoneTransport
 import app.btgpsdeck.deck.link.PositionSource
@@ -231,5 +234,48 @@ class DeckLinkServiceTest {
         service.get().onStartCommand(Intent(), 0, 2)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(SinkResult.OK, DeckLinkService.state.value.sink)
+    }
+
+    /** What the developer options do when the user picks another app, or this one again. */
+    private fun chooseAsMockLocationApp(chosen: Boolean) {
+        TestProviders.allowed = chosen
+        shadowOf(app.getSystemService(AppOpsManager::class.java)).setMode(
+            AppOpsManager.OPSTR_MOCK_LOCATION, Process.myUid(), app.packageName,
+            if (chosen) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_ERRORED,
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private val alerts
+        get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
+            .map { shadowOf(it).contentTitle }.filter { it == app.getString(R.string.alert_mock_lost) }
+
+    @Test
+    fun `losing the mock location choice shows at once, over the map too, even while no position arrives`() {
+        DeckLinkService.findSource = { PositionSource("AA", "Poco", SendingPhone()) }
+        start(plugged = true)
+        assertEquals(0, alerts.size)
+
+        chooseAsMockLocationApp(false)
+        assertEquals(SinkResult.NOT_ALLOWED, DeckLinkService.state.value.sink)
+        assertEquals(1, alerts.size)
+
+        chooseAsMockLocationApp(true)
+        assertEquals(SinkResult.OK, DeckLinkService.state.value.sink)
+        assertEquals(0, alerts.size)
+
+        chooseAsMockLocationApp(false)
+        assertEquals("a second loss counts too", 1, alerts.size)
+        destroy()
+        assertEquals(0, alerts.size)
+    }
+
+    @Test
+    fun `mock location choice that was never made is for the setup, not an alert`() {
+        TestProviders.allowed = false
+        start(plugged = true)
+        chooseAsMockLocationApp(false)
+        assertEquals(SinkResult.NOT_ALLOWED, DeckLinkService.state.value.sink)
+        assertEquals(0, alerts.size)
     }
 }
