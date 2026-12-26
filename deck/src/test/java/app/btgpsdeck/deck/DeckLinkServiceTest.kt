@@ -2,12 +2,14 @@ package app.btgpsdeck.deck
 
 import android.app.Application
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.os.BatteryManager
 import android.os.Looper
 import app.btgpsdeck.core.SignalState
 import app.btgpsdeck.deck.link.PhoneTransport
 import app.btgpsdeck.deck.link.PositionSource
+import app.btgpsdeck.deck.link.SendingPhone
 import app.btgpsdeck.deck.location.TestProviders
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,6 +34,7 @@ import java.time.Duration
 class DeckLinkServiceTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val realSource = DeckLinkService.findSource
+    private val adapter = app.getSystemService(BluetoothManager::class.java).adapter
     private val outOfReach = PhoneTransport { throw IOException("out of reach") }
     private lateinit var service: ServiceController<DeckLinkService>
     private var destroyed = false
@@ -42,6 +45,7 @@ class DeckLinkServiceTest {
     @Before
     fun setUp() {
         TestProviders.reset()
+        shadowOf(adapter).setEnabled(true)
         DeckLinkService.findSource = { PositionSource("AA", "Poco", outOfReach) }
     }
 
@@ -69,6 +73,11 @@ class DeckLinkServiceTest {
 
     private fun event(action: String) {
         app.sendBroadcast(Intent(action))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun bluetooth(state: Int) {
+        app.sendBroadcast(Intent(BluetoothAdapter.ACTION_STATE_CHANGED).putExtra(BluetoothAdapter.EXTRA_STATE, state))
         shadowOf(Looper.getMainLooper()).idle()
     }
 
@@ -146,20 +155,70 @@ class DeckLinkServiceTest {
     fun `Bluetooth coming back is noticed at once`() {
         var calls = 0
         DeckLinkService.findSource = {
-            PositionSource("AA", "Poco") {
+            val counting = PhoneTransport {
                 calls++
                 throw IOException("out of reach")
             }
+            PositionSource("AA", "Poco", counting)
         }
         start(plugged = true)
         pass(60)
+        bluetooth(BluetoothAdapter.STATE_OFF)
         val before = calls
-        app.sendBroadcast(
-            Intent(BluetoothAdapter.ACTION_STATE_CHANGED)
-                .putExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_ON),
-        )
-        shadowOf(Looper.getMainLooper()).idle()
+        bluetooth(BluetoothAdapter.STATE_ON)
         assertEquals(before + 1, calls)
+    }
+
+    @Test
+    fun `Bluetooth switched off while connected shows before the link is gone`() {
+        val phone = SendingPhone()
+        DeckLinkService.findSource = { PositionSource("AA", "Poco", phone) }
+        start(plugged = true)
+        phone.sendPosition()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(SignalState.LIVE, DeckLinkService.state.value.signal)
+        assertFalse(DeckLinkService.state.value.bluetoothOff)
+
+        bluetooth(BluetoothAdapter.STATE_TURNING_OFF)
+        assertTrue(DeckLinkService.state.value.bluetoothOff)
+        bluetooth(BluetoothAdapter.STATE_OFF)
+        pass(120)
+        assertTrue(DeckLinkService.state.value.bluetoothOff)
+        bluetooth(BluetoothAdapter.STATE_TURNING_ON)
+        assertTrue(DeckLinkService.state.value.bluetoothOff)
+        bluetooth(BluetoothAdapter.STATE_ON)
+        assertFalse(DeckLinkService.state.value.bluetoothOff)
+    }
+
+    @Test
+    fun `Bluetooth that is off from the start shows, except in a replay`() {
+        shadowOf(adapter).setEnabled(false)
+        start(plugged = true)
+        assertTrue(DeckLinkService.state.value.bluetoothOff)
+
+        DeckLinkService.findSource = { PositionSource("replay", "Drive", outOfReach, needsBluetooth = false) }
+        service.get().onStartCommand(Intent(), 0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Drive", DeckLinkService.state.value.phoneName)
+        assertFalse(DeckLinkService.state.value.bluetoothOff)
+    }
+
+    @Test
+    fun `position is not live until the mock location app is chosen`() {
+        val phone = SendingPhone()
+        DeckLinkService.findSource = { PositionSource("AA", "Poco", phone) }
+        TestProviders.allowed = false
+        start(plugged = true)
+        phone.sendPosition()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(SignalState.WAITING, DeckLinkService.state.value.signal)
+        assertEquals(SinkResult.NOT_ALLOWED, DeckLinkService.state.value.sink)
+
+        TestProviders.allowed = true
+        phone.sendPosition()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(SignalState.LIVE, DeckLinkService.state.value.signal)
+        assertEquals(SinkResult.OK, DeckLinkService.state.value.sink)
     }
 
     @Test

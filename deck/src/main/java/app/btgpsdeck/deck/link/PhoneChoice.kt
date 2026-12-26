@@ -4,8 +4,16 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import androidx.core.content.edit
 
-/** Where positions come from. The same [id] means that nothing has to be started again. */
-class PositionSource(val id: String, val name: String, val transport: PhoneTransport)
+/**
+ * Where positions come from. The same [id] means that nothing has to be started again. Only a replay does not
+ * [needsBluetooth].
+ */
+class PositionSource(
+    val id: String,
+    val name: String,
+    val transport: PhoneTransport,
+    val needsBluetooth: Boolean = true,
+)
 
 /** The one phone that the user picked. It stays picked until the user picks another one. */
 class PhoneChoice(private val context: Context) {

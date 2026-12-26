@@ -10,6 +10,7 @@ import app.btgpsdeck.core.SignalState
 import app.btgpsdeck.core.olderBy
 import app.btgpsdeck.deck.DeckState
 import app.btgpsdeck.deck.LocationSink
+import app.btgpsdeck.deck.SinkResult
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,10 @@ class Bridge(
     private val jumpFilter = JumpFilter()
     private val stateMayChange = Channel<Unit>(Channel.CONFLATED)
     private val bluetoothOn = Channel<Unit>(Channel.CONFLATED)
+    private var connected = false
+
+    /** The map did not get the last position, or would not get the next one. */
+    private var rejected = false
     private var lastFailure: String? = null
     private var failedCalls = 0
 
@@ -60,9 +65,19 @@ class Bridge(
         }
     }
 
-    /** Ends the wait for the next try. */
-    fun onBluetoothOn() {
-        bluetoothOn.trySend(Unit)
+    /** The tablet's own Bluetooth. Until somebody says otherwise it counts as on. */
+    fun onBluetooth(on: Boolean) {
+        if (on != mutableState.value.bluetoothOff) return
+        log(if (on) "Bluetooth on" else "Bluetooth off")
+        mutableState.value = mutableState.value.copy(bluetoothOff = !on)
+        if (on) bluetoothOn.trySend(Unit) // Ends the wait for the next try.
+    }
+
+    /** What the sink said without a position. OK only means that the next position is worth a try. */
+    fun onSink(result: SinkResult) {
+        setSink(result)
+        if (result != SinkResult.OK) rejected = true
+        updateSignal()
     }
 
     /** One connection, from the first try to the drop. True: it brought at least one good frame. */
@@ -76,6 +91,7 @@ class Bridge(
             lastFailure = null
             failedCalls = 0
             bluetoothOn.tryReceive() // It is on, so an earlier notice must not cut a later wait short.
+            connected = true
             monitor.onConnected(nowMs())
             refresh()
 
@@ -100,6 +116,7 @@ class Bridge(
             onFailure("$e")
         } finally {
             connection?.close()
+            connected = false
             monitor.onDisconnected(nowMs())
             mutableState.value = mutableState.value.copy(phoneGps = null)
             refresh()
@@ -135,8 +152,14 @@ class Bridge(
 
     private fun publish(fix: Fix, arrivedAtNanos: Long) {
         val result = sink.publish(fix, arrivedAtNanos)
+        setSink(result)
+        rejected = result != SinkResult.OK
+        mutableState.value = mutableState.value.copy(lastFix = fix.takeUnless { rejected })
+    }
+
+    private fun setSink(result: SinkResult) {
         if (mutableState.value.sink != result) log("mock location: $result")
-        mutableState.value = mutableState.value.copy(lastFix = fix, sink = result)
+        mutableState.value = mutableState.value.copy(sink = result)
     }
 
     /** A position gets old without any event, so something has to look at the right moment. */
@@ -158,10 +181,20 @@ class Bridge(
 
     private fun updateSignal() {
         val old = mutableState.value
-        val signal = monitor.stateAt(nowMs())
+        val signal = signalNow()
         if (!signal.isUsable && old.lastFix != null) sink.stop()
         if (signal != old.signal) log("signal: ${old.signal} -> $signal")
         mutableState.value = old.copy(signal = signal, lastFix = old.lastFix.takeIf { signal.isUsable })
+    }
+
+    /** The phone's position may be fresh, but it is not live for the driver when the map cannot follow it. */
+    private fun signalNow(): SignalState {
+        val signal = monitor.stateAt(nowMs())
+        return when {
+            !signal.isUsable || !rejected -> signal
+            connected -> SignalState.WAITING
+            else -> SignalState.NO_LINK
+        }
     }
 
     private fun nowMs() = elapsedNanos().toMs()

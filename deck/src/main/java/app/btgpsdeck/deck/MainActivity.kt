@@ -118,18 +118,24 @@ class MainActivity : ComponentActivity() {
     private fun Bridge(state: DeckState) {
         Label(
             stringResource(
-                when (state.signal) {
-                    SignalState.NO_LINK -> R.string.signal_no_link
-                    SignalState.WAITING -> R.string.signal_waiting
-                    SignalState.LIVE -> R.string.signal_live
-                    SignalState.WARNING -> R.string.signal_warning
-                    SignalState.LOST -> R.string.signal_lost
+                if (state.bluetoothOff) {
+                    R.string.bluetooth_off
+                } else {
+                    when (state.signal) {
+                        SignalState.NO_LINK -> R.string.signal_no_link
+                        SignalState.WAITING -> R.string.signal_waiting
+                        SignalState.LIVE -> R.string.signal_live
+                        SignalState.WARNING -> R.string.signal_warning
+                        SignalState.LOST -> R.string.signal_lost
+                    }
                 },
             ),
             size = 48.sp,
         )
         state.phoneName?.let { Label(it) }
-        if (state.signal == SignalState.NO_LINK) {
+        if (state.bluetoothOff) {
+            Label(stringResource(R.string.bluetooth_off_hint), WARNING)
+        } else if (state.signal == SignalState.NO_LINK) {
             // It searches on, but by now the phone may need a hand.
             val silent by produceState(false) {
                 delay(HINT_AFTER_MS)

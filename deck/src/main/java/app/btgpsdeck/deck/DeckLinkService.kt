@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -79,7 +80,11 @@ class DeckLinkService : Service() {
         checkDriveEnd()
         val mockLocation = sink.open()
         if (wanted.id != source?.id) startBridge(wanted)
-        mutableState.value = mutableState.value.copy(sink = mockLocation)
+        bridge?.let {
+            it.onSink(mockLocation)
+            it.onBluetooth(!wanted.needsBluetooth || isBluetoothOn())
+            mutableState.value = it.state.value
+        }
         return START_STICKY
     }
 
@@ -100,15 +105,13 @@ class DeckLinkService : Service() {
         source = wanted
         val bridge = Bridge(wanted.name, wanted.transport, sink, SystemClock::elapsedRealtimeNanos, ::log)
         this.bridge = bridge
-        mutableState.value = bridge.state.value
         bridgeJob = scope.launch {
-            launch {
-                // The bridge knows about the mock location only after its first position.
-                bridge.state.collect { mutableState.value = it.copy(sink = it.sink ?: mutableState.value.sink) }
-            }
+            launch { bridge.state.collect { mutableState.value = it } }
             bridge.run()
         }
     }
+
+    private fun isBluetoothOn() = getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
     private fun checkDriveEnd() {
         if (!driveEnd.seemsOver(plugged, screenOn)) {
@@ -141,13 +144,9 @@ class DeckLinkService : Service() {
                 Intent.ACTION_SCREEN_ON -> screenOn = true
                 Intent.ACTION_SCREEN_OFF -> screenOn = false
                 BluetoothAdapter.ACTION_STATE_CHANGED -> {
-                    when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
-                        BluetoothAdapter.STATE_ON -> {
-                            log("Bluetooth on")
-                            bridge?.onBluetoothOn()
-                        }
-                        BluetoothAdapter.STATE_OFF -> log("Bluetooth off")
-                    }
+                    // It counts as off from the first moment of turning off to the last one of turning on.
+                    val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                    if (source?.needsBluetooth == true) bridge?.onBluetooth(state == BluetoothAdapter.STATE_ON)
                     return
                 }
             }

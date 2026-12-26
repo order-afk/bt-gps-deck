@@ -46,6 +46,10 @@ BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, when i
 More that only the real devices can show:
 
 - [ ] Turn Bluetooth off and on, once on the tablet and once on the phone: it recovers both times.
+- [ ] While it is live, turn Bluetooth off on the tablet: it says at once "Tabletin Bluetooth'u kapalı", and never
+      "Telefon aranıyor…". The same when Bluetooth is already off as the app opens.
+- [ ] Set the mock location app to "none" while the phone sends positions, then come back to BT GPS Tablet: it does not say
+      "Canlı". Choose BT GPS Tablet again: "Canlı" within a few seconds.
 - [ ] While it is live, turn location off on the phone: the tablet says so within a few seconds. Turn it on again: live.
 - [ ] Take away the phone app's location permission, then open BT GPS Telefon once: the tablet names the missing
       permission. Set it back to "always": live again.

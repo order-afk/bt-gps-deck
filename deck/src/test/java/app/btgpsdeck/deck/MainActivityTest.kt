@@ -15,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import app.btgpsdeck.deck.link.PhoneChoice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +31,11 @@ class MainActivityTest {
 
     private val app: Application = RuntimeEnvironment.getApplication()
     private val adapter: BluetoothAdapter = app.getSystemService(BluetoothManager::class.java).adapter
+
+    @Before
+    fun setUp() {
+        shadowOf(adapter).setEnabled(true)
+    }
 
     private fun pair(address: String, name: String): BluetoothDevice = adapter.getRemoteDevice(address).also {
         shadowOf(it).setName(name)
@@ -62,6 +68,26 @@ class MainActivityTest {
             compose.waitForIdle()
         }
         assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+    }
+
+    @Test
+    fun `tablet's own Bluetooth is named when it is off, not the phone`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        val service = Robolectric.buildService(DeckLinkService::class.java, Intent()).create().startCommand(0, 1)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(app.getString(R.string.signal_no_link)).assertIsDisplayed()
+            app.sendBroadcast(
+                Intent(BluetoothAdapter.ACTION_STATE_CHANGED)
+                    .putExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_TURNING_OFF),
+            )
+            compose.waitForIdle()
+            compose.onNodeWithText(app.getString(R.string.bluetooth_off)).assertIsDisplayed()
+            compose.onNodeWithText(app.getString(R.string.signal_no_link)).assertDoesNotExist()
+            compose.mainClock.advanceTimeBy(120_000)
+            compose.onNodeWithText(app.getString(R.string.bluetooth_off)).assertIsDisplayed()
+            compose.onNodeWithText(app.getString(R.string.phone_silent)).assertDoesNotExist()
+        }
+        service.destroy()
     }
 
     @Test

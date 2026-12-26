@@ -22,7 +22,7 @@ class ReplayActivity : Activity() {
         val stream = if (own.canRead()) own.inputStream() else assets.open("drive.csv")
         val transport = ReplayTransport(stream.bufferedReader().use { it.readLines() }, SystemClock::elapsedRealtime)
         val name = getString(R.string.replay_name)
-        DeckLinkService.findSource = { PositionSource("replay", name, transport) }
+        DeckLinkService.findSource = { PositionSource("replay", name, transport, needsBluetooth = false) }
         startActivity(Intent(this, MainActivity::class.java))
         finish()
     }

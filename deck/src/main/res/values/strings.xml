@@ -7,6 +7,8 @@
 
     <string name="stopped">Bağlantı kapalı</string>
     <string name="connect">Bağlan</string>
+    <string name="bluetooth_off">Tabletin Bluetooth\'u kapalı</string>
+    <string name="bluetooth_off_hint">Tabletin Bluetooth\'unu aç. Telefon sonra kendiliğinden bağlanır.</string>
     <string name="signal_no_link">Telefon aranıyor…</string>
     <string name="signal_waiting">Bağlandı, konum bekleniyor</string>
     <string name="signal_live">Canlı</string>

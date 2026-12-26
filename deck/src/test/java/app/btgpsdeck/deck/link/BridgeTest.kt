@@ -17,7 +17,9 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -113,17 +115,47 @@ class BridgeTest {
         val setup = startBridge()
         drive(setup.phone, seconds = 1)
         // Off: the socket dies, and every try fails until it is on again.
+        setup.bridge.onBluetooth(false)
         setup.phone.reachable = false
         setup.phone.drop()
         pass(40_000)
         assertEquals(NO_LINK, setup.state.signal)
 
         setup.phone.reachable = true
-        setup.bridge.onBluetoothOn()
+        setup.bridge.onBluetooth(true)
         runCurrent()
         assertEquals(currentTime, setup.phone.triesAtMs.last())
         drive(setup.phone, seconds = 1)
         assertEquals(LIVE, setup.state.signal)
+    }
+
+    @Test
+    fun `Bluetooth switched off while connected is part of the state at once and until it is on again`() = runTest {
+        val setup = startBridge()
+        setup.bridge.onBluetooth(true)
+        drive(setup.phone, seconds = 2)
+        assertFalse(setup.state.bluetoothOff)
+
+        setup.bridge.onBluetooth(false)
+        assertTrue("before the socket has noticed anything", setup.state.bluetoothOff)
+        setup.phone.reachable = false
+        setup.phone.drop()
+        repeat(120) {
+            pass(1000)
+            assertTrue(setup.state.bluetoothOff)
+        }
+
+        setup.phone.reachable = true
+        setup.bridge.onBluetooth(true)
+        assertFalse(setup.state.bluetoothOff)
+    }
+
+    @Test
+    fun `Bluetooth that was on all along does not shorten the wait for the next try`() = runTest {
+        val setup = startBridge { reachable = false }
+        setup.bridge.onBluetooth(true)
+        pass(7000)
+        assertEquals(listOf(0L, 1000, 3000, 7000), setup.phone.triesAtMs)
     }
 
     @Test
@@ -275,15 +307,51 @@ class BridgeTest {
     }
 
     @Test
-    fun `refused by the mock location setting is part of the state`() = runTest {
+    fun `position that the map does not get is never live`() = runTest {
         val setup = startBridge()
         sink.result = SinkResult.NOT_ALLOWED
-        drive(setup.phone, seconds = 1)
-        assertEquals(SinkResult.NOT_ALLOWED, setup.state.sink)
-        assertEquals("the driver still sees the position", LIVE, setup.state.signal)
+        repeat(5) {
+            drive(setup.phone, seconds = 1)
+            assertEquals(SinkResult.NOT_ALLOWED, setup.state.sink)
+            assertEquals(WAITING, setup.state.signal)
+            assertNull(setup.state.lastFix)
+        }
+        assertEquals(emptyList<String>(), logged.filter { "LIVE" in it })
+
         sink.result = SinkResult.OK
         drive(setup.phone, seconds = 1)
         assertEquals(SinkResult.OK, setup.state.sink)
+        assertEquals(LIVE, setup.state.signal)
+        assertEquals(FakePhone.FIX, setup.state.lastFix)
+    }
+
+    @Test
+    fun `mock location taken away during the drive ends live, also without a link`() = runTest {
+        val setup = startBridge()
+        drive(setup.phone, seconds = 2)
+        assertEquals(LIVE, setup.state.signal)
+        sink.result = SinkResult.NOT_ALLOWED
+        drive(setup.phone, seconds = 1)
+        assertEquals(WAITING, setup.state.signal)
+
+        setup.phone.reachable = false
+        setup.phone.drop()
+        runCurrent()
+        assertEquals("not connected any more", NO_LINK, setup.state.signal)
+    }
+
+    @Test
+    fun `mock location setting found out by the service counts too, but live needs a position that got through`() = runTest {
+        val setup = startBridge()
+        drive(setup.phone, seconds = 2)
+        setup.bridge.onSink(SinkResult.NOT_ALLOWED)
+        assertEquals(WAITING, setup.state.signal)
+
+        setup.bridge.onSink(SinkResult.OK)
+        assertEquals(SinkResult.OK, setup.state.sink)
+        assertEquals(WAITING, setup.state.signal)
+        drive(setup.phone, seconds = 1)
+        assertEquals(LIVE, setup.state.signal)
     }
 
     @Test

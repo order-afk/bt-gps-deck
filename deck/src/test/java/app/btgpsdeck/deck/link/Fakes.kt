@@ -1,5 +1,6 @@
 package app.btgpsdeck.deck.link
 
+import android.os.SystemClock
 import app.btgpsdeck.core.Fix
 import app.btgpsdeck.core.Frame
 import app.btgpsdeck.core.FrameEncoder
@@ -71,6 +72,28 @@ class FakePhone(private val scope: TestScope) : PhoneTransport {
 
     companion object {
         val FIX = Fix(41.0082, 28.9784, 40.5, 13.9f, 90f, 4.2f, 0)
+    }
+}
+
+/** Always in reach, for tests that run on Robolectric's clock. */
+class SendingPhone : PhoneTransport {
+    private var incoming = Channel<ByteArray>(Channel.UNLIMITED)
+    private var seq = 0L
+
+    override fun open(): PhoneConnection {
+        val mine = Channel<ByteArray>(Channel.UNLIMITED).also { incoming = it }
+        return object : PhoneConnection {
+            override suspend fun connect() = Unit
+
+            override suspend fun read(buffer: ByteArray): Int = mine.receive().also { it.copyInto(buffer) }.size
+
+            override fun close() = Unit
+        }
+    }
+
+    fun sendPosition() {
+        val frame = Frame.Position(seq++, SystemClock.elapsedRealtime(), FakePhone.FIX)
+        incoming.trySend(FrameEncoder.encode(frame))
     }
 }
 
