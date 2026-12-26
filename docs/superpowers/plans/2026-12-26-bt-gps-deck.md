@@ -165,22 +165,22 @@ class DeckLinkService : Service() { companion object { val state: StateFlow<Deck
   `Location`. Compare within one connection only, because the phone's uptime starts again when it restarts.
 
 **Tests in `:core`:**
-- [ ] A steady delivery time of 200 ms adds nothing to the age.
-- [ ] After one frame with normal delivery, a position with `ageMs = 0` that was held up 3001 ms longer is
+- [x] A steady delivery time of 200 ms adds nothing to the age.
+- [x] After one frame with normal delivery, a position with `ageMs = 0` that was held up 3001 ms longer is
       `WARNING` on arrival, and one held up 8001 ms longer is `LOST`. The next frame on time is `LIVE` again.
-- [ ] A held-up position does not become `LIVE` when the connection ends right after it.
-- [ ] After a new connection to a restarted phone, whose uptime begins near 0, a position is `LIVE`.
+- [x] A held-up position does not become `LIVE` when the connection ends right after it.
+- [x] After a new connection to a restarted phone, whose uptime begins near 0, a position is `LIVE`.
 
 **Tests, with fake transports and a fake clock:**
-- [ ] A drop in the middle of a frame, then a reconnect: positions continue, delays follow `ReconnectPolicy`, and
+- [x] A drop in the middle of a frame, then a reconnect: positions continue, delays follow `ReconnectPolicy`, and
       the attempt counter resets after the first good frame.
-- [ ] Bluetooth off, then on: the bridge reconnects by itself.
-- [ ] `DISABLED` and `NO_PERMISSION` from the phone reach `DeckState.phoneGps` within one heartbeat.
-- [ ] Once the signal is `LOST`, the sink is stopped and gets nothing until a new fix arrives.
-- [ ] A published `Location` has time, elapsed time and accuracy. Missing speed or bearing stays missing. For a
+- [x] Bluetooth off, then on: the bridge reconnects by itself.
+- [x] `DISABLED` and `NO_PERMISSION` from the phone reach `DeckState.phoneGps` within one heartbeat.
+- [x] Once the signal is `LOST`, the sink is stopped and gets nothing until a new fix arrives.
+- [x] A published `Location` has time, elapsed time and accuracy. Missing speed or bearing stays missing. For a
       position held up 2000 ms in Bluetooth, the elapsed time is 2000 ms earlier.
-- [ ] A `SecurityException` from the test provider gives `NOT_ALLOWED`, not a crash.
-- [ ] When the tablet disconnects, the phone stops its GPS request, wake lock and service within 30 s.
+- [x] A `SecurityException` from the test provider gives `NOT_ALLOWED`, not a crash.
+- [x] When the tablet disconnects, the phone stops its GPS request, wake lock and service within 30 s.
 
 **Also deliver:** a debug-only way to replay a recorded drive into the deck, so it can be tried on an emulator
 without a phone.

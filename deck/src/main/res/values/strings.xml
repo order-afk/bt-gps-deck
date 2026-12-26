@@ -1,4 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BT GPS Tablet</string>
+
+    <string name="channel_bridge">Telefon bağlantısı</string>
+    <string name="notification_bridge">Telefon köprüsü çalışıyor</string>
+
+    <string name="stopped">Bağlantı kapalı</string>
+    <string name="connect">Bağlan</string>
+    <string name="bluetooth_off">Tabletin Bluetooth\'u kapalı</string>
+    <string name="bluetooth_off_hint">Tabletin Bluetooth\'unu aç. Telefon sonra kendiliğinden bağlanır.</string>
+    <string name="signal_no_link">Telefon aranıyor…</string>
+    <string name="signal_waiting">Bağlandı, konum bekleniyor</string>
+    <string name="signal_live">Canlı</string>
+    <string name="signal_warning">Konum gecikiyor</string>
+    <string name="signal_lost">Sinyal kayboldu</string>
+
+    <string name="phone_silent">Telefon cevap vermiyor. Bluetooth ikisinde de açık olsun. Telefonda BT GPS Telefon\'u bir kez aç.</string>
+    <string name="gps_disabled">Telefonda konum kapalı. Telefonda konumu aç.</string>
+    <string name="gps_no_permission">Telefondaki uygulamanın konum izni yok. İzni \"Her zaman\" yap.</string>
+    <string name="mock_not_allowed">Harita bu konumu göremiyor. Tablette Geliştirici seçenekleri &gt; Sahte konum uygulaması seç &gt; BT GPS Tablet.</string>
+
+    <string name="choose_phone">Hangi telefon?</string>
+    <string name="no_paired_phone">Eşleşmiş telefon yok. Bluetooth\'u aç, telefonu tabletin Bluetooth ayarlarından eşleştir ve buraya dön.</string>
+    <string name="bluetooth_permission">Telefona bağlanmak için yakındaki cihazlar izni gerekiyor.</string>
+    <string name="allow">İzin ver</string>
+    <string name="change_phone">Telefonu değiştir</string>
+    <string name="share_log">Kayıtları paylaş</string>
 </resources>

@@ -19,7 +19,10 @@ enum class GpsState { SEARCHING, FIXED, DISABLED, NO_PERMISSION }
 sealed interface Frame {
     val seq: Long
 
-    data class Position(override val seq: Long, val fix: Fix) : Frame
+    /** The phone's `SystemClock.elapsedRealtime()`. It starts again when the phone restarts. */
+    val sentAtMs: Long
 
-    data class Heartbeat(override val seq: Long, val gps: GpsState) : Frame
+    data class Position(override val seq: Long, override val sentAtMs: Long, val fix: Fix) : Frame
+
+    data class Heartbeat(override val seq: Long, override val sentAtMs: Long, val gps: GpsState) : Frame
 }

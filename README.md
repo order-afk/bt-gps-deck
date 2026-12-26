@@ -19,6 +19,18 @@ Open the latest CI run of a pull request, download `debug-apks`, and install `ph
 `deck-debug.apk` on the tablet. Install a newer build over the old one. Do not uninstall first: that also removes
 the app's permissions and settings.
 
+## Try the deck without a phone
+
+Debug builds of `:deck` can play a drive on an emulator or a tablet. It takes the place of the phone until
+the app is stopped.
+
+```bash
+adb shell am start -n app.btgpsdeck.deck/.replay.ReplayActivity
+```
+
+The bundled `drive.csv` is made up: 200 seconds in Istanbul with a red light and a tunnel. To play another one, push it
+to `/sdcard/Android/data/app.btgpsdeck.deck/files/drive.csv`.
+
 ## Build
 
 Needs JDK 17 or later and an Android SDK in `ANDROID_HOME`.

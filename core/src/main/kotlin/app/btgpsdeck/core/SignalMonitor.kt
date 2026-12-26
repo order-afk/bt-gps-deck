@@ -25,18 +25,40 @@ class SignalMonitor {
     /** The last position of this connection. Null until one arrives, as the sender may count from 0 again. */
     private var lastSeq: Long? = null
 
+    /**
+     * Arrival time minus sending time of the fastest frame of this connection. The two clocks differ by an unknown but
+     * fixed amount, so this number means nothing by itself. A frame above it was held up by the difference.
+     */
+    private var fastestDeliveryMs: Long? = null
+
     /** Call it once nothing more can arrive from the old connection, whose higher numbers would block the new ones. */
     fun onConnected(nowMs: Long) {
         connected = true
         lastSeq = null
+        fastestDeliveryMs = null
+    }
+
+    /**
+     * How much longer [frame] was stuck in Bluetooth than the fastest frame of this connection. It is part of the age of
+     * a position. The first frame has nothing to be compared with and gets 0.
+     */
+    fun extraDeliveryMs(frame: Frame, nowMs: Long): Long {
+        val deliveryMs = nowMs - frame.sentAtMs
+        val fastest = fastestDeliveryMs
+        if (fastest != null && deliveryMs >= fastest) return deliveryMs - fastest
+        // Everything before this frame was slower than it seemed, so the last position is older too.
+        if (fastest != null && lastSeq != null) measuredAtMs = measuredAtMs?.minus(fastest - deliveryMs)
+        fastestDeliveryMs = deliveryMs
+        return 0
     }
 
     /** Leave out positions that [JumpFilter] dropped. Otherwise the state is about a position nobody gets to see. */
     fun onFrame(frame: Frame, nowMs: Long) {
+        val extraMs = extraDeliveryMs(frame, nowMs)
         if (frame !is Frame.Position) return
         if (lastSeq?.let { frame.seq <= it } == true) return
         lastSeq = frame.seq
-        measuredAtMs = frame.fix.measuredAtMs(nowMs)
+        measuredAtMs = frame.fix.olderBy(extraMs).measuredAtMs(nowMs)
     }
 
     fun onDisconnected(nowMs: Long) {
@@ -54,10 +76,20 @@ class SignalMonitor {
         }
     }
 
+    /** When [stateAt] changes if nothing else happens. Null: not until a new frame, connect or disconnect. */
+    fun nextChangeAt(nowMs: Long): Long? =
+        measuredAtMs?.let { listOf(it + WARNING_AFTER_MS + 1, it + LOST_AFTER_MS + 1) }?.firstOrNull { it > nowMs }
+
     companion object {
         const val WARNING_AFTER_MS = 3000L
         const val LOST_AFTER_MS = 8000L
     }
+}
+
+/** The same fix, [ms] older. Every age above the limit is equally lost, so an absurd one must not overflow. */
+fun Fix.olderBy(ms: Long): Fix {
+    val limit = SignalMonitor.LOST_AFTER_MS + 1
+    return copy(ageMs = ageMs.coerceIn(0, limit) + ms.coerceIn(0, limit))
 }
 
 /**

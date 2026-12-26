@@ -1,0 +1,49 @@
+package app.btgpsdeck.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.ZoneId
+
+class EventLogTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val istanbul = ZoneId.of("Europe/Istanbul")
+
+    /** 2026-12-26 14:03:05.120 in Istanbul. */
+    private val nowMs = 1_798_282_985_120
+
+    @Test
+    fun `events are kept with their time, also by a new process`() {
+        val file = File(folder.root, "events.txt")
+        EventLog(file, istanbul).add("connected", nowMs)
+        EventLog(file, istanbul).add("signal: LIVE -> LOST", nowMs + 1000)
+        assertEquals(
+            "2026-12-26 14:03:05.120 connected\n2026-12-26 14:03:06.120 signal: LIVE -> LOST\n",
+            EventLog(file, istanbul).read(),
+        )
+    }
+
+    @Test
+    fun `old events make room for new ones`() {
+        val file = File(folder.root, "events.txt")
+        val log = EventLog(file, istanbul)
+        repeat(5000) { log.add("event $it", nowMs) }
+        assertTrue("${file.length()} bytes", file.length() <= 64 * 1024)
+        val lines = log.read().trim().lines()
+        assertTrue(lines.size > 500)
+        assertEquals("2026-12-26 14:03:05.120 event 4999", lines.last())
+        assertEquals("only whole lines", emptyList<String>(), lines.filterNot { it.startsWith("2026-12-26 ") })
+    }
+
+    @Test
+    fun `log that cannot be written stops nothing`() {
+        val log = EventLog(folder.root, istanbul) // A folder, not a file.
+        log.add("connected", nowMs)
+        assertEquals("", log.read())
+    }
+}
