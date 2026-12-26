@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">BT GPS Tablet</string>
 
+    <string name="channel_alerts">Uyarılar</string>
+    <string name="alert_mock_lost">Harita artık konum almıyor</string>
+    <string name="alert_mock_lost_text">BT GPS Tablet, sahte konum uygulaması olmaktan çıktı. Düzeltmek için dokun.</string>
     <string name="channel_bridge">Telefon bağlantısı</string>
     <string name="notification_bridge">Telefon köprüsü çalışıyor</string>
 
@@ -26,4 +29,54 @@
     <string name="allow">İzin ver</string>
     <string name="change_phone">Telefonu değiştir</string>
     <string name="share_log">Kayıtları paylaş</string>
+    <string name="done">Tamam</string>
+    <string name="cannot_open">Bu ekran burada açılmıyor. Tabletin Ayarlar\'ından elle bul.</string>
+
+    <string name="open_map">Haritayı aç</string>
+    <string name="edit_places">Yer ekle veya sil</string>
+    <string name="home">Ev</string>
+    <string name="place_name">Yerin adı</string>
+    <string name="place_coordinates">Koordinat (enlem, boylam)</string>
+    <string name="use_position">Şu anki konumu yaz</string>
+    <string name="no_position">Şu an konum gelmiyor. Koordinatı elle yaz.</string>
+    <string name="save_place">Kaydet</string>
+    <string name="name_missing">Yere bir ad ver.</string>
+    <string name="coordinates_wrong">Koordinat anlaşılmadı. Örnek: 41.0082, 28.9784</string>
+    <string name="remove_place">Sil: %s</string>
+
+    <string name="setup">Kurulum</string>
+    <string name="setup_missing_items">Eksik ayar: %s</string>
+    <string name="item_done">✓ %s</string>
+    <string name="item_missing">Eksik: %s</string>
+    <string name="item_checking">Bakılıyor: %s</string>
+
+    <string name="setup_bluetooth">Bluetooth</string>
+    <string name="setup_bluetooth_help">Tabletin Bluetooth\'u kapalı. Telefon konumu Bluetooth ile gönderir.</string>
+    <string name="setup_bluetooth_button">Bluetooth ayarlarını aç</string>
+    <string name="setup_phone">Telefon</string>
+    <string name="setup_phone_help">Konumu gönderecek telefon seçilmedi.</string>
+    <string name="setup_phone_button">Telefon seç</string>
+    <string name="setup_location">Konum</string>
+    <string name="setup_location_help">Tabletin konumu kapalı. Kapalıyken harita hiçbir konumu göremez.</string>
+    <string name="setup_location_button">Konum ayarlarını aç</string>
+    <string name="setup_mock">Sahte konum uygulaması</string>
+    <string name="setup_mock_help">Geliştirici seçenekleri &gt; Sahte konum uygulaması seç &gt; BT GPS Tablet. Harita telefonun konumunu ancak böyle görür.</string>
+    <string name="setup_mock_button">Geliştirici seçeneklerini aç</string>
+    <string name="setup_developer_help">Önce geliştirici seçeneklerini aç: Tablet hakkında ekranında \"Yapı numarası\"na yedi kez dokun, sonra buraya dön.</string>
+    <string name="setup_developer_button">Tablet hakkında ekranını aç</string>
+    <string name="setup_maps">Organic Maps</string>
+    <string name="setup_maps_help">Harita uygulaması kurulu değil. AppGallery\'den, F-Droid\'den veya organicmaps.app adresinden kur, sonra içinde Türkiye haritalarını indir.</string>
+    <string name="setup_maps_button">organicmaps.app adresini aç</string>
+    <string name="setup_voice">Türkçe ses</string>
+    <string name="setup_voice_help">Tabletin varsayılan ses motoru internetsiz Türkçe konuşamıyor. F-Droid\'den eSpeak NG\'yi veya SherpaTTS\'i kur (SherpaTTS\'in içinde Türkçe bir ses indir). Sonra ses ayarlarında onu varsayılan motor yap.</string>
+    <string name="setup_voice_button">Ses ayarlarını aç</string>
+    <string name="setup_voice_install">eSpeak NG sayfasını aç</string>
+    <string name="setup_battery">Pil</string>
+    <string name="setup_battery_help">Android, harita öndeyken bu uygulamayı durdurabilir.</string>
+    <string name="setup_battery_button">Pil kısıtlamasını kaldır</string>
+
+    <string name="setup_by_hand">Bu uygulamanın okuyamadığı ayarlar</string>
+    <string name="setup_app_launch">Ayarlar\'da \"Uygulama başlatma\" diye ara, BT GPS Tablet\'i elle yönetime al ve üç anahtarı da aç. Yoksa EMUI bu uygulamayı yolda kapatabilir.</string>
+    <string name="setup_app_launch_button">Ayarları aç</string>
+    <string name="setup_map_voice">Organic Maps ayarlarında \"Sesli Yönlendirme\" açık, \"Ses Dili\" Türkçe olsun.</string>
 </resources>

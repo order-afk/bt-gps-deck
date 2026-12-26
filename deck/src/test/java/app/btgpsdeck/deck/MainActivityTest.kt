@@ -1,18 +1,36 @@
 package app.btgpsdeck.deck
 
+import android.app.AppOpsManager
 import android.app.Application
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.Process
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import app.btgpsdeck.deck.link.PhoneChoice
+import app.btgpsdeck.deck.link.PositionSource
+import app.btgpsdeck.deck.link.SendingPhone
+import app.btgpsdeck.deck.location.TestProviders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -23,8 +41,12 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowTextToSpeech
+import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
+@Config(shadows = [TestProviders::class])
 class MainActivityTest {
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -34,6 +56,7 @@ class MainActivityTest {
 
     @Before
     fun setUp() {
+        TestProviders.reset()
         shadowOf(adapter).setEnabled(true)
     }
 
@@ -47,13 +70,14 @@ class MainActivityTest {
         shadowOf(adapter).setBondedDevices(setOf(pair("AA:BB:CC:DD:EE:01", "Poco"), pair("AA:BB:CC:DD:EE:02", "Kulaklık")))
         ActivityScenario.launch(MainActivity::class.java).use {
             assertNull("nothing chosen yet", shadowOf(app).nextStartedService)
+            button(R.string.setup_phone_button).performClick()
             compose.onNodeWithText("Poco").assertHeightIsAtLeast(56.dp).performClick()
-            compose.onNodeWithText(app.getString(R.string.change_phone)).assertIsDisplayed()
+            text(app.getString(R.string.item_done, app.getString(R.string.setup_phone))).assertIsDisplayed()
         }
         assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText(app.getString(R.string.change_phone)).assertIsDisplayed()
+            button(R.string.change_phone).assertIsDisplayed()
         }
         assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
     }
@@ -107,7 +131,157 @@ class MainActivityTest {
     @Test
     fun `without a paired phone it says what to do`() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText(app.getString(R.string.no_paired_phone)).assertIsDisplayed()
+            button(R.string.setup_phone_button).performClick()
+            text(app.getString(R.string.no_paired_phone)).assertIsDisplayed()
+            button(R.string.setup_bluetooth_button).performClick()
+            assertEquals(Settings.ACTION_BLUETOOTH_SETTINGS, shadowOf(app).nextStartedActivity.action)
         }
+    }
+
+    @Test
+    fun `phone that was paired in the settings is in the list on return`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            button(R.string.setup_phone_button).performClick()
+            it.moveToState(Lifecycle.State.CREATED)
+            shadowOf(adapter).setBondedDevices(setOf(pair("AA:BB:CC:DD:EE:01", "Poco")))
+            it.moveToState(Lifecycle.State.RESUMED)
+            text("Poco").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `first start shows every setting as done or missing, each with a way to put it right`() {
+        // Android's own default, unlike Robolectric's.
+        shadowOf(app.getSystemService(AppOpsManager::class.java)).setMode(
+            AppOpsManager.OPSTR_MOCK_LOCATION, Process.myUid(), app.packageName, AppOpsManager.MODE_ERRORED,
+        )
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val done = listOf(R.string.setup_bluetooth, R.string.setup_location)
+            val missing = mapOf(
+                R.string.setup_phone to R.string.setup_phone_button,
+                R.string.setup_mock to R.string.setup_developer_button,
+                R.string.setup_maps to R.string.setup_maps_button,
+                R.string.setup_battery to R.string.setup_battery_button,
+            )
+            for (item in done) text(app.getString(R.string.item_done, app.getString(item))).performScrollTo()
+            for ((item, fix) in missing) {
+                text(app.getString(R.string.item_missing, app.getString(item))).performScrollTo()
+                button(fix)
+            }
+            text(app.getString(R.string.item_checking, app.getString(R.string.setup_voice))).performScrollTo()
+            text(app.getString(R.string.setup_app_launch)).performScrollTo()
+            button(R.string.setup_app_launch_button)
+
+            button(R.string.setup_battery_button).performClick()
+            assertEquals(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, shadowOf(app).nextStartedActivity.action,
+            )
+        }
+    }
+
+    @Test
+    fun `speech engine without Turkish is explained as soon as it answers`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(TextToSpeech.SUCCESS)
+            val missing = app.getString(R.string.item_missing, app.getString(R.string.setup_voice))
+            compose.waitUntil(5000) { compose.onAllNodesWithText(missing).fetchSemanticsNodes().isNotEmpty() }
+            button(R.string.setup_voice_button).performClick()
+            assertEquals("com.android.settings.TTS_SETTINGS", shadowOf(app).nextStartedActivity.action)
+            button(R.string.setup_voice_install)
+        }
+    }
+
+    @Test
+    fun `settings page that this tablet does not have is a message, not a crash`() {
+        shadowOf(app).checkActivities(true)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            button(R.string.setup_battery_button).performClick()
+            compose.waitForIdle()
+            assertEquals(app.getString(R.string.cannot_open), ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    @Test
+    fun `missing setting is named on the main screen and leads back to the setup`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        TestProviders.locationOn = false
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(app.getString(R.string.setup_location), substring = true)
+                .performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
+            text(app.getString(R.string.item_missing, app.getString(R.string.setup_location))).assertIsDisplayed()
+            it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+            button(R.string.open_map)
+        }
+    }
+
+    @Test
+    fun `map button without a map leads to the setup`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            button(R.string.open_map).performClick()
+            button(R.string.setup_maps_button)
+        }
+    }
+
+    @Test
+    fun `place typed the Turkish way is saved, opened with one tap and removed`() {
+        installOrganicMaps()
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            button(R.string.edit_places).performClick()
+            field(R.string.place_name).assertTextContains(app.getString(R.string.home))
+            field(R.string.place_coordinates).performTextInput("41,28")
+            button(R.string.save_place).performClick()
+            text(app.getString(R.string.coordinates_wrong)).performScrollTo()
+            field(R.string.place_coordinates).performTextReplacement("41,0082 28,9784")
+            button(R.string.save_place).performClick()
+            button(R.string.done).performClick()
+
+            text("Ev").performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
+            assertEquals("geo:41.0082,28.9784?q=41.0082,28.9784(Ev)", shadowOf(app).nextStartedActivity.dataString)
+
+            button(R.string.edit_places).performClick()
+            // Suggested again, it would replace the home that is already there.
+            field(R.string.place_name).assert(hasText(app.getString(R.string.home)).not())
+            text(app.getString(R.string.remove_place, "Ev")).performScrollTo().performClick()
+            button(R.string.done).performClick()
+            text("Ev").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `present position can be saved only while there is one`() {
+        val phone = SendingPhone()
+        val realSource = DeckLinkService.findSource
+        DeckLinkService.findSource = { PositionSource("AA", "Poco", phone) }
+        val service = Robolectric.buildService(DeckLinkService::class.java, Intent()).create().startCommand(0, 1)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                button(R.string.edit_places).performClick()
+                text(app.getString(R.string.no_position)).performScrollTo()
+                text(app.getString(R.string.use_position)).assertDoesNotExist()
+                phone.sendPosition()
+                button(R.string.use_position).performClick()
+                field(R.string.place_coordinates).assertTextContains("41.0082,28.9784")
+            }
+        } finally {
+            service.destroy()
+            DeckLinkService.findSource = realSource
+        }
+    }
+
+    private fun text(text: String) = compose.onNodeWithText(text)
+
+    private fun button(id: Int) = text(app.getString(id)).performScrollTo().assertHeightIsAtLeast(56.dp)
+
+    private fun field(label: Int) =
+        compose.onNodeWithContentDescription(app.getString(label)).performScrollTo().assertHeightIsAtLeast(56.dp)
+
+    private fun installOrganicMaps() {
+        val main = ComponentName("app.organicmaps", "Main")
+        val launcher = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        shadowOf(app.packageManager).addActivityIfNotPresent(main)
+        shadowOf(app.packageManager).addIntentFilterForActivity(main, launcher)
     }
 }
