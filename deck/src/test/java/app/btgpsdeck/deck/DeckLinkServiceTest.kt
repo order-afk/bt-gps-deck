@@ -17,6 +17,7 @@ import app.btgpsdeck.deck.location.TestProviders
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -133,6 +134,142 @@ class DeckLinkServiceTest {
         event(Intent.ACTION_POWER_CONNECTED)
         pass(60)
         assertFalse(stopped)
+    }
+
+    private fun alert(title: Int) =
+        shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
+            .singleOrNull { shadowOf(it).contentTitle == app.getString(title) }
+
+    private val parkSeconds get() = DeckLinkService.tablet.value.parkSeconds
+
+    @Test
+    fun `countdown shows every second, and the map hears about it after five`() {
+        start(plugged = true)
+        assertNull(parkSeconds)
+        event(Intent.ACTION_POWER_DISCONNECTED)
+        assertEquals(30, parkSeconds)
+        pass(4)
+        assertEquals(26, parkSeconds)
+        assertNull("an engine start is no news", alert(R.string.alert_parking))
+        pass(1)
+        assertNotNull(alert(R.string.alert_parking))
+        pass(24)
+        assertEquals(1, parkSeconds)
+        pass(1)
+        assertNull(parkSeconds)
+        assertTrue(stopped)
+        destroy()
+        assertNull(alert(R.string.alert_parking))
+        assertNotNull("the map may still be in front", alert(R.string.alert_parked))
+    }
+
+    @Test
+    fun `driver who goes on without power is not asked again, until the screen goes off`() {
+        start(plugged = true)
+        event(Intent.ACTION_POWER_DISCONNECTED)
+        pass(10)
+        val button = alert(R.string.alert_parking)!!.actions.single()
+        service.get().onStartCommand(shadowOf(button.actionIntent).savedIntent, 0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(parkSeconds)
+        assertNull(alert(R.string.alert_parking))
+        event(Intent.ACTION_SCREEN_ON)
+        pass(3600)
+        assertFalse(stopped)
+
+        event(Intent.ACTION_SCREEN_OFF)
+        pass(29)
+        assertFalse(stopped)
+        pass(1)
+        assertTrue(stopped)
+    }
+
+    @Test
+    fun `opening the deck during the countdown does not cancel it`() {
+        start(plugged = true)
+        event(Intent.ACTION_POWER_DISCONNECTED)
+        pass(10)
+        service.get().onStartCommand(Intent(), 0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(20, parkSeconds)
+    }
+
+    @Test
+    fun `on battery from the start it runs as long as the screen is on`() {
+        start(plugged = false)
+        pass(3600)
+        assertFalse(stopped)
+        event(Intent.ACTION_SCREEN_OFF)
+        pass(30)
+        assertTrue(stopped)
+    }
+
+    @Test
+    fun `restarted by the system without power it counts down, as the car may be parked`() {
+        start(plugged = false, intent = null)
+        assertEquals(30, parkSeconds)
+        pass(30)
+        assertTrue(stopped)
+    }
+
+    @Test
+    fun `lost signal is announced once per loss, however often the phone answers in between`() {
+        val phone = SendingPhone()
+        DeckLinkService.findSource = { PositionSource("AA", "Poco", phone) }
+        start(plugged = true)
+
+        /** While it hears nothing, the bridge hangs up and calls again, so the first position may go nowhere. */
+        fun sendUntilLive() = repeat(30) {
+            if (DeckLinkService.state.value.signal == SignalState.LIVE) return@repeat
+            pass(1)
+            phone.sendPosition()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        pass(60)
+        assertNull("nothing to lose yet", alert(R.string.alert_signal_lost))
+
+        sendUntilLive()
+        pass(8)
+        assertNull(alert(R.string.alert_signal_lost))
+        pass(1)
+        assertNotNull(alert(R.string.alert_signal_lost))
+
+        // The driver has read it. The bridge connects again and again meanwhile.
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        pass(120)
+        assertNull(alert(R.string.alert_signal_lost))
+
+        sendUntilLive()
+        pass(9)
+        assertNotNull("a second loss counts too", alert(R.string.alert_signal_lost))
+        sendUntilLive()
+        assertNull(alert(R.string.alert_signal_lost))
+    }
+
+    private fun temperature(tenths: Int) {
+        app.sendBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_TEMPERATURE, tenths))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `hot battery is announced once, and the bridge goes on`() {
+        start(plugged = true)
+        temperature(449)
+        assertNull(alert(R.string.alert_heat))
+        temperature(450)
+        assertNotNull(alert(R.string.alert_heat))
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        temperature(470)
+        assertNull(alert(R.string.alert_heat))
+        assertEquals(TabletState(plugged = true, temperatureTenths = 470, hot = true), DeckLinkService.tablet.value)
+        assertFalse(stopped)
+        temperature(429)
+        assertFalse(DeckLinkService.tablet.value.hot)
+        temperature(451)
+        assertNotNull(alert(R.string.alert_heat))
+        destroy()
+        assertNull(alert(R.string.alert_heat))
+        assertEquals(TabletState(), DeckLinkService.tablet.value)
     }
 
     @Test

@@ -5,6 +5,14 @@
     <string name="channel_alerts">Uyarılar</string>
     <string name="alert_mock_lost">Harita artık konum almıyor</string>
     <string name="alert_mock_lost_text">BT GPS Tablet, sahte konum uygulaması olmaktan çıktı. Düzeltmek için dokun.</string>
+    <string name="alert_signal_lost">Sinyal kayboldu</string>
+    <string name="alert_signal_lost_text">Haritadaki konum artık güncel değil. Telefondan yeni konum gelince düzelir.</string>
+    <string name="alert_heat">Tablet çok ısındı</string>
+    <string name="alert_heat_text">Tableti güneşten ve kaloriferden uzak tut. Harita çalışmaya devam ediyor.</string>
+    <string name="alert_parking">Bağlantı birazdan kapanacak</string>
+    <string name="alert_parking_text">Tabletin elektriği kesildi. Hâlâ yoldaysan \"Açık kalsın\"a dokun.</string>
+    <string name="alert_parked">Harita artık konum almıyor</string>
+    <string name="alert_parked_text">Tabletin elektriği kesilince bağlantı kapandı. Yeniden başlatmak için dokun.</string>
     <string name="channel_bridge">Telefon bağlantısı</string>
     <string name="notification_bridge">Telefon köprüsü çalışıyor</string>
 
@@ -22,6 +30,13 @@
     <string name="gps_disabled">Telefonda konum kapalı. Telefonda konumu aç.</string>
     <string name="gps_no_permission">Telefondaki uygulamanın konum izni yok. İzni \"Her zaman\" yap.</string>
     <string name="mock_not_allowed">Harita bu konumu göremiyor. Tablette Geliştirici seçenekleri &gt; Sahte konum uygulaması seç &gt; BT GPS Tablet.</string>
+
+    <string name="speed_unit">km/sa</string>
+    <string name="tablet_temperature">Tablet %d °C</string>
+    <string name="tablet_hot">Tablet çok sıcak: %d °C</string>
+    <string name="parking">Elektrik kesildi</string>
+    <string name="parking_seconds">saniye sonra bağlantı kapanacak</string>
+    <string name="keep_on">Açık kalsın</string>
 
     <string name="choose_phone">Hangi telefon?</string>
     <string name="no_paired_phone">Eşleşmiş telefon yok. Bluetooth\'u aç, telefonu tabletin Bluetooth ayarlarından eşleştir ve buraya dön.</string>
@@ -46,7 +61,8 @@
     <string name="remove_place">Sil: %s</string>
 
     <string name="setup">Kurulum</string>
-    <string name="setup_missing_items">Eksik ayar: %s</string>
+    <string name="setup_missing_one">Eksik ayar: %s</string>
+    <string name="setup_missing_many">%d ayar eksik</string>
     <string name="item_done">✓ %s</string>
     <string name="item_missing">Eksik: %s</string>
     <string name="item_checking">Bakılıyor: %s</string>
@@ -69,7 +85,7 @@
     <string name="setup_maps_help">Harita uygulaması kurulu değil. AppGallery\'den, F-Droid\'den veya organicmaps.app adresinden kur, sonra içinde Türkiye haritalarını indir.</string>
     <string name="setup_maps_button">organicmaps.app adresini aç</string>
     <string name="setup_voice">Türkçe ses</string>
-    <string name="setup_voice_help">Tabletin varsayılan ses motoru internetsiz Türkçe konuşamıyor. F-Droid\'den eSpeak NG\'yi veya SherpaTTS\'i kur (SherpaTTS\'in içinde Türkçe bir ses indir). Sonra ses ayarlarında onu varsayılan motor yap.</string>
+    <string name="setup_voice_help">Tabletin varsayılan ses motoru internetsiz Türkçe konuşamıyor. F-Droid\'den eSpeak NG\'yi kur, sonra ses ayarlarında onu varsayılan motor yap.</string>
     <string name="setup_voice_button">Ses ayarlarını aç</string>
     <string name="setup_voice_install">eSpeak NG sayfasını aç</string>
     <string name="setup_battery">Pil</string>
@@ -80,4 +96,8 @@
     <string name="setup_app_launch">Ayarlar\'da \"Uygulama başlatma\" diye ara, BT GPS Tablet\'i elle yönetime al ve üç anahtarı da aç. Yoksa EMUI bu uygulamayı yolda kapatabilir.</string>
     <string name="setup_app_launch_button">Ayarları aç</string>
     <string name="setup_map_voice">Organic Maps ayarlarında \"Sesli Yönlendirme\" açık, \"Ses Dili\" Türkçe olsun.</string>
+
+    <string name="setup_home">Ana ekran (istersen)</string>
+    <string name="setup_home_help">BT GPS Tablet\'i ana ekran seçersen tablet uyanınca bu ekran gelir. Eski ana ekrana da aynı düğmeden dönersin.</string>
+    <string name="setup_home_button">Ana ekranı seç</string>
 </resources>

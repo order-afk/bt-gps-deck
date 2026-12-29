@@ -70,7 +70,7 @@ Install both APKs of the new CI run over the old ones. Button and menu names of 
 
 ### Setup screen
 
-Open it with "Eksik ayar: …" or "Kurulum" on the main screen of BT GPS Tablet.
+Open it with the yellow button ("Eksik ayar: …" or "3 ayar eksik") or "Kurulum" on the main screen of BT GPS Tablet.
 
 - [ ] The chosen phone and the mock location choice are still there after the update.
 - [ ] Switch each setting off once. It then says "Eksik: …", and "✓ …" again after coming back: Bluetooth, location,
@@ -102,28 +102,56 @@ Before this, download the maps of Türkiye in Organic Maps and plan one route by
 
 ### Turkish voice
 
-The tablet has no Google voice. Organic Maps speaks with the tablet's **default** engine, so only one at a time can be
-tried. For each: install it, make it the default in "Ses ayarlarını aç", close Organic Maps completely and open it
+The tablet has no Google voice. Organic Maps speaks with the tablet's **default** engine. Install eSpeak NG, make it the
+default in "Ses ayarlarını aç", close Organic Maps completely and open it
 again, set "Sesli Yönlendirme" on and "Ses Dili" to Türkçe, and press "Sesli Yönlendirmeleri Sına". If the first start
 of Organic Maps was without a Turkish engine, it has stored English and stays with it until this is changed by hand.
 
-1. **eSpeak NG** (F-Droid, `com.reecedunn.espeak`): small and quick, sounds like a robot.
-2. **SherpaTTS** (F-Droid, `org.woheller69.ttsengine`): sounds more natural, needs more memory and computing. Download one
-   Turkish voice inside the app over Wi-Fi: `dfki`, `fahrettin` or `fettah`. After that it needs no internet.
+Emir decided on 2026-12-30: **eSpeak NG** (F-Droid, `com.reecedunn.espeak`). It is small and quick and sounds like a
+robot. SherpaTTS is out, as it crashes on this tablet.
 
 The first start of an engine can take longer than the 10 seconds that the setup waits. If it says "Eksik: Türkçe ses" with
-an engine installed, open the engine's own app once, then the setup again.
+the engine installed, open the engine's own app once, then the setup again.
 
-| | eSpeak NG | SherpaTTS, voice: ______ |
-|---|---|---|
-| Setup screen says "✓ Türkçe ses" | | |
-| Organic Maps offers Türkçe and the test is heard | | |
-| Heard through the car's speakers over AUX | | |
-| Understood at 100 km/h with the window closed | | |
-| Street names understood | | |
-| "Turn right" comes in time, not after the corner | | |
-| Organic Maps still smooth, bridge without drops for 15 minutes | | |
-
+- [ ] The setup screen says "✓ Türkçe ses".
+- [ ] Organic Maps offers Türkçe, and the test is heard, also through the car's speakers over AUX.
+- [ ] Directions and street names are understood at 100 km/h with the window closed.
+- [ ] "Turn right" comes in time, not after the corner.
+- [ ] Organic Maps stays smooth, and the bridge has no drops for 15 minutes.
 - [ ] Switch Wi-Fi off and test the voice again.
-- [ ] Keep the better one and uninstall the other. Write down which one and why.
 - [ ] Without any Turkish engine the setup says "Eksik: Türkçe ses" and explains what to install.
+
+## Phase 3: deck screen, parking and heat
+
+Install both APKs of the new CI run over the old ones. The two apps still understand each other's older build.
+
+### The screen
+
+- [ ] Nothing is cut off or overlaps. A picture of the main screen helps.
+- [ ] Speed: about the same as the car's own, and "0" at a red light.
+- [ ] Readable with the sun on it, and not blinding at night. It turns dark by itself at sunset. Until the first position
+      ever it follows the tablet's own dark mode.
+- [ ] On the charger and with the phone connected, the screen stays on while the deck is in front.
+
+### Parking
+
+- [ ] Pull the charger with the deck in front: "Elektrik kesildi" counts down from 30. Plug it in again: back to the speed.
+- [ ] The same with Organic Maps in front: after 5 seconds a message with a sound, on top of the map.
+- [ ] "Açık kalsın" works on the deck and in the message. The bridge then goes on until 30 seconds after the screen goes off.
+- [ ] Let it run out: the deck says "Bağlantı kapalı", both notifications of the bridge are gone, the phone stops within
+      30 seconds, and the screen goes to sleep. With the map in front, "Harita artık konum almıyor" stays as a message.
+- [ ] Plug it in again with the deck in front: it connects without a tap.
+- [ ] Start the engine with everything running: no message. If there is one, note how long the power was gone.
+
+### Alerts over the map
+
+- [ ] Turn location off on the phone while Organic Maps is in front: after about 8 seconds "Sinyal kayboldu" with a sound, only
+      once. Turn it on again: the message goes away.
+- [ ] Heat: "Tablet çok ısındı" comes at 45 °C. Do not heat the tablet to try this. Note it if it ever shows up in the sun.
+
+### Home app (optional)
+
+- [ ] "Kurulum" > "Ana ekranı seç" opens a page where BT GPS Tablet can be chosen. Note the name of the page. If EMUI does not
+      offer it, everything else works without it.
+- [ ] As the home app: the home button leads from the map to the deck, and the deck is there when the tablet wakes.
+- [ ] The same page brings Huawei's home screen back.

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -18,21 +19,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.btgpsdeck.core.Fix
-import app.btgpsdeck.deck.BigButton
-import app.btgpsdeck.deck.Label
 import app.btgpsdeck.deck.Place
 import app.btgpsdeck.deck.R
-import app.btgpsdeck.deck.SURFACE
-import app.btgpsdeck.deck.WARNING
+import app.btgpsdeck.deck.ui.BigButton
+import app.btgpsdeck.deck.ui.Label
+import app.btgpsdeck.deck.ui.LocalDeckColors
+import app.btgpsdeck.deck.ui.ROAD
 
 /** Adds and removes places. [here] is the position that the map has now, or null when it has none. */
 @Composable
@@ -58,7 +59,7 @@ internal fun PlacesScreen(
             coordinates.setTextAndPlaceCursorAtEnd(formatCoordinates(here.latitude, here.longitude))
         }
     }
-    problem?.let { Label(stringResource(it), WARNING) }
+    problem?.let { Label(stringResource(it), LocalDeckColors.current.alert) }
     BigButton(stringResource(R.string.save_place)) {
         val point = parseCoordinates(coordinates.text.toString())
         problem = when {
@@ -77,16 +78,17 @@ internal fun PlacesScreen(
 
 @Composable
 private fun Field(label: String, state: TextFieldState) {
+    val colors = LocalDeckColors.current
     Label(label)
     BasicTextField(
         state,
         Modifier.fillMaxWidth().semantics { contentDescription = label },
-        textStyle = TextStyle(color = Color.White, fontSize = 20.sp),
+        textStyle = TextStyle(color = colors.ink, fontSize = 20.sp, fontFamily = ROAD, fontWeight = FontWeight.SemiBold),
         lineLimits = TextFieldLineLimits.SingleLine,
-        cursorBrush = SolidColor(Color.White),
+        cursorBrush = SolidColor(colors.ink),
         decorator = { field ->
             Box(
-                Modifier.background(SURFACE).heightIn(min = 64.dp).padding(horizontal = 24.dp, vertical = 16.dp),
+                Modifier.background(colors.button, RoundedCornerShape(6.dp)).heightIn(min = 64.dp).padding(horizontal = 24.dp, vertical = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) { field() }
         },

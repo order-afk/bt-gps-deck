@@ -6,23 +6,35 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.graphics.Color.TRANSPARENT
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -32,11 +44,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import app.btgpsdeck.core.GpsState
 import app.btgpsdeck.core.SignalState
 import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.places.OrganicMaps
@@ -45,12 +57,18 @@ import app.btgpsdeck.deck.places.SavedPlaces
 import app.btgpsdeck.deck.setup.SetupScreen
 import app.btgpsdeck.deck.setup.hasTurkishVoice
 import app.btgpsdeck.deck.setup.missingSettings
-import app.btgpsdeck.deck.setup.nameOf
 import app.btgpsdeck.deck.setup.settingsPage
-import kotlinx.coroutines.delay
+import app.btgpsdeck.deck.ui.BigButton
+import app.btgpsdeck.deck.ui.DAY
+import app.btgpsdeck.deck.ui.DeckActions
+import app.btgpsdeck.deck.ui.DeckScreen
+import app.btgpsdeck.deck.ui.Label
+import app.btgpsdeck.deck.ui.LocalDeckColors
+import app.btgpsdeck.deck.ui.NIGHT
+import app.btgpsdeck.deck.ui.rememberNight
 import kotlinx.coroutines.launch
 
-/** Setup, state of the bridge, and the way to the map. The real deck screen comes in Phase 3. */
+/** The deck screen, and the screens around it that prepare a drive. */
 class MainActivity : ComponentActivity() {
     private val choice by lazy { PhoneChoice(this) }
     private val map: MapLauncher by lazy { OrganicMaps(this) }
@@ -63,6 +81,13 @@ class MainActivity : ComponentActivity() {
     /** Goes up even after a dialog or the notification shade, where settings can change too. */
     private var look by mutableIntStateOf(0)
 
+    /** The bridge ends when the car is parked. If the deck is still on the screen, the next drive needs no tap. */
+    private val onPower = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (mayUseBluetooth() && isPhoneChosen()) DeckLinkService.start(context)
+        }
+    }
+
     private val askForPermissions = registerForActivityResult(RequestMultiplePermissions()) { connectOrAsk() }
 
     private enum class Screen { STATUS, NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, PLACES }
@@ -73,27 +98,37 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Out here, so that no screen starts with an empty list and fills up a moment later.
             val places by store.places.collectAsState(emptyList())
-            // Each screen starts at its top.
-            key(screen) {
-                Column(
-                    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(32.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Content(places)
-                }
+            val state by DeckLinkService.state.collectAsState()
+            val colors = if (rememberNight(state.lastFix)) NIGHT else DAY
+            LaunchedEffect(colors) { drawBehindBars(colors.dark) }
+            CompositionLocalProvider(LocalDeckColors provides colors) {
+                Box(Modifier.fillMaxSize().background(colors.ground).safeDrawingPadding()) { Content(state, places) }
             }
         }
+    }
+
+    private fun drawBehindBars(dark: Boolean) {
+        val style = if (dark) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
+        enableEdgeToEdge(style, style)
     }
 
     /** Also runs when the user comes back from pairing or from the developer options. */
     override fun onStart() {
         super.onStart()
         connectOrAsk()
+        registerReceiver(onPower, IntentFilter(Intent.ACTION_POWER_CONNECTED))
+    }
+
+    override fun onStop() {
+        unregisterReceiver(onPower)
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openSetupIfAsked(intent)
+        // The home button, while the deck is the home app.
+        if (intent.hasCategory(Intent.CATEGORY_HOME) && mayUseBluetooth() && isPhoneChosen()) screen = Screen.STATUS
     }
 
     private fun openSetupIfAsked(intent: Intent) {
@@ -109,14 +144,16 @@ class MainActivity : ComponentActivity() {
         visit++
         when {
             !mayUseBluetooth() -> screen = Screen.NEEDS_PERMISSION
-            // The service's own source, so that a replay counts as chosen.
-            DeckLinkService.findSource(this) == null -> if (screen != Screen.CHOOSE_PHONE) screen = Screen.SETUP
+            !isPhoneChosen() -> if (screen != Screen.CHOOSE_PHONE) screen = Screen.SETUP
             else -> {
                 DeckLinkService.start(this)
                 if (screen == Screen.NEEDS_PERMISSION) screen = Screen.STATUS
             }
         }
     }
+
+    /** Asks for the service's own source, so that a replay counts as chosen. */
+    private fun isPhoneChosen() = DeckLinkService.findSource(this) != null
 
     private fun mayUseBluetooth() =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || checkSelfPermission(BLUETOOTH_CONNECT) == PERMISSION_GRANTED
@@ -126,16 +163,58 @@ class MainActivity : ComponentActivity() {
         getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty().sortedBy { it.name }
 
     @Composable
-    private fun Content(places: List<Place>) {
-        val state by DeckLinkService.state.collectAsState()
+    private fun Content(state: DeckState, places: List<Place>) {
         // The service hears about Bluetooth and the mock location app while this screen is open.
         val missing = remember(visit, look, state.bluetoothOff, state.sink) { missingSettings(this) }
         val phoneChosen = SetupItem.PHONE_CHOSEN !in missing
         val back = if (phoneChosen) Screen.STATUS else Screen.SETUP
         BackHandler(screen != Screen.NEEDS_PERMISSION && screen != back) { screen = back }
+        // There is nothing behind the home app. Without this, Android would close it and start it again.
+        BackHandler(screen == back && intent.hasCategory(Intent.CATEGORY_HOME)) {}
 
+        if (screen == Screen.STATUS) {
+            Deck(state, places, missing)
+            return
+        }
+        // Each screen starts at its top.
+        key(screen) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 720.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Form(state, places, missing, done = { screen = Screen.STATUS }.takeIf { phoneChosen })
+            }
+        }
+    }
+
+    @Composable
+    private fun Deck(state: DeckState, places: List<Place>, missing: Set<SetupItem>) {
+        val tablet by DeckLinkService.tablet.collectAsState()
+        // On battery the screen may sleep, and that then ends the bridge. While nobody answers there is nothing to see.
+        val driving = tablet.plugged && state.signal != SignalState.NO_LINK
+        val view = LocalView.current
+        DisposableEffect(driving || tablet.parkSeconds != null) {
+            view.keepScreenOn = driving || tablet.parkSeconds != null
+            onDispose { view.keepScreenOn = false }
+        }
+        val actions = remember {
+            DeckActions(
+                openMap = { if (!map.openMap()) screen = Screen.SETUP },
+                openPlace = { if (!map.openPlace(it)) screen = Screen.SETUP },
+                editPlaces = { screen = Screen.PLACES },
+                setup = { screen = Screen.SETUP },
+                connect = ::connectOrAsk,
+                keepOn = { DeckLinkService.keepOn(this) },
+            )
+        }
+        DeckScreen(state, tablet, places, missing, actions)
+    }
+
+    /** Everything that is done while standing still. */
+    @Composable
+    private fun Form(state: DeckState, places: List<Place>, missing: Set<SetupItem>, done: (() -> Unit)?) {
         when (screen) {
-            Screen.STATUS -> Status(state, places, missing)
+            Screen.STATUS -> Unit
             Screen.NEEDS_PERMISSION -> {
                 Label(stringResource(R.string.bluetooth_permission))
                 BigButton(stringResource(R.string.allow)) {
@@ -151,7 +230,8 @@ class MainActivity : ComponentActivity() {
                 SetupScreen(
                     missing, voice, ::open,
                     choosePhone = { screen = Screen.CHOOSE_PHONE },
-                    done = { screen = Screen.STATUS }.takeIf { phoneChosen },
+                    shareLog = ::shareLog,
+                    done = done,
                 )
             }
             Screen.CHOOSE_PHONE -> ChoosePhone(remember(visit, look, state.bluetoothOff) { pairedPhones() })
@@ -162,64 +242,6 @@ class MainActivity : ComponentActivity() {
                 back = { screen = Screen.STATUS },
             )
         }
-    }
-
-    @Composable
-    private fun Status(state: DeckState, places: List<Place>, missing: Set<SetupItem>) {
-        if (state.phoneName == null) {
-            Label(stringResource(R.string.stopped), size = 48.sp)
-            BigButton(stringResource(R.string.connect), onClick = ::connectOrAsk)
-        } else {
-            Bridge(state)
-        }
-        BigButton(stringResource(R.string.open_map)) { if (!map.openMap()) screen = Screen.SETUP }
-        for (place in places) BigButton(place.name) { if (!map.openPlace(place)) screen = Screen.SETUP }
-        BigButton(stringResource(R.string.edit_places)) { screen = Screen.PLACES }
-        if (missing.isEmpty()) {
-            BigButton(stringResource(R.string.setup)) { screen = Screen.SETUP }
-        } else {
-            val names = missing.joinToString { nameOf(it, this) }
-            BigButton(stringResource(R.string.setup_missing_items, names), WARNING) { screen = Screen.SETUP }
-        }
-        BigButton(stringResource(R.string.change_phone)) { screen = Screen.CHOOSE_PHONE }
-        BigButton(stringResource(R.string.share_log), onClick = ::shareLog)
-    }
-
-    @Composable
-    private fun Bridge(state: DeckState) {
-        Label(
-            stringResource(
-                if (state.bluetoothOff) {
-                    R.string.bluetooth_off
-                } else {
-                    when (state.signal) {
-                        SignalState.NO_LINK -> R.string.signal_no_link
-                        SignalState.WAITING -> R.string.signal_waiting
-                        SignalState.LIVE -> R.string.signal_live
-                        SignalState.WARNING -> R.string.signal_warning
-                        SignalState.LOST -> R.string.signal_lost
-                    }
-                },
-            ),
-            size = 48.sp,
-        )
-        state.phoneName?.let { Label(it) }
-        if (state.bluetoothOff) {
-            Label(stringResource(R.string.bluetooth_off_hint), WARNING)
-        } else if (state.signal == SignalState.NO_LINK) {
-            // It searches on, but by now the phone may need a hand.
-            val silent by produceState(false) {
-                delay(HINT_AFTER_MS)
-                value = true
-            }
-            if (silent) Label(stringResource(R.string.phone_silent), WARNING)
-        }
-        when (state.phoneGps) {
-            GpsState.DISABLED -> Label(stringResource(R.string.gps_disabled), WARNING)
-            GpsState.NO_PERMISSION -> Label(stringResource(R.string.gps_no_permission), WARNING)
-            GpsState.SEARCHING, GpsState.FIXED, null -> Unit
-        }
-        if (state.sink == SinkResult.NOT_ALLOWED) Label(stringResource(R.string.mock_not_allowed), WARNING)
     }
 
     @SuppressLint("MissingPermission") // Only shown when mayUseBluetooth.
@@ -263,6 +285,3 @@ class MainActivity : ComponentActivity() {
         internal const val ACTION_SETUP = "app.btgpsdeck.deck.SETUP"
     }
 }
-
-/** The call that wakes the phone fails and the next one connects, so a healthy phone needs well under a minute. */
-private const val HINT_AFTER_MS = 60_000L

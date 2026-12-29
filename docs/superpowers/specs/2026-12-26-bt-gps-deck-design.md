@@ -93,18 +93,28 @@ real GPS, 1 Hz  -- Bluetooth RFCOMM -->  checks, filters, shows state
 
 ## Deck screen
 
+As built in Phase 3. The left column says how things stand, the right one where to go.
+
 ```
 +----------------------------------------------------------+
-|  ● Canlı · 1 sn        Poco X7 Pro              31 °C    |
-|                                                          |
-|     72                 +------------------------------+  |
-|     km/sa              |         HARİTAYI AÇ          |  |
-|                        +------------------------------+  |
-|                        |     Ev      |  Kayıtlı yer   |  |
-|                        +------------------------------+  |
+|  ● Canlı               +------------------------------+  |
+|                        |                              |  |
+|     72                 |         Haritayı aç          |  |
+|     km/sa              |                              |  |
+|                        +--------------+---------------+  |
+|                        |  Ev          |  another one  |  |
+|  Poco X7 Pro           +--------------+---------------+  |
+|  Tablet 31 °C          | Yer ekle veya sil | Kurulum  |  |
 +----------------------------------------------------------+
 ```
 
+- The look comes from Turkish road signs: green for the map, blue for places, yellow for warnings.
+- The place of the speed also holds what to do about a problem, and the parking countdown.
+- The age in seconds from the first sketch is left out. A live position is at most 3 s old, so the number would only
+  flicker. "Konum gecikiyor" says that it is older.
+- Day and night follow the sun where the car is. The app keeps that area in whole degrees.
+- The countdown is on the deck at once and makes its sound after 5 s, as the power also drops when the engine starts.
+- On battery the bridge also ends 30 s after the screen goes off, even when the driver has cancelled the countdown.
 - Turkish UI, all text in string resources. **[call]**
 - The deck can be chosen as the tablet's home app, so it is on screen when the tablet wakes. **[call]**
 - A place is saved with "save this position" or by typing coordinates. **[call]**
@@ -131,7 +141,8 @@ Not proven until tried, most dangerous first:
 3. Organic Maps follows the mock position smoothly on this tablet.
 4. EMUI lets another app be the home app.
 5. A Turkish voice works. The tablet has no Google voice. Organic Maps lists eSpeak for Turkish, and
-   does not list RHVoice, its own recommendation.
+   does not list RHVoice, its own recommendation. Decided by Emir on 2026-12-30: eSpeak NG, as SherpaTTS crashes
+   on this tablet.
 
 Items 1 to 3 are tried at the end of Phase 1, before anything is built on top.
 
