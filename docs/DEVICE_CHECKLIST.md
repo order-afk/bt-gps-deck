@@ -63,7 +63,7 @@ Open BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, w
 - [ ] "Yer ekle" on the main screen, and later "Tümü" > "Yer ekle veya sil": save "Ev" with "Şu anki konumu yaz", and `Annem (eski ev) & bahçe` with typed coordinates. Tap
       each on the main screen: Organic Maps opens at the right spot with the whole name. Places from before the update are
       still there, and each has its own color.
-- [ ] "Tümü": every button leads where its name says. "Uygulamalar" shows all apps and opens them.
+- [ ] "Tümü": every button leads where its name says, and "Uygulamalar" stands on one line. "Uygulamalar" shows all apps and opens them.
 - [ ] **Music:** play something in Fossify, then open the deck. The round button pauses and resumes it, the one next to it goes
       to the next song. Tap the song there: the large buttons do the same, and "Geri" too. If one does nothing, send the
       tablet's log. Its lines with `music:` tell which app was asked.
@@ -183,7 +183,7 @@ On a drive, with the engine running and Organic Maps guiding.
 **Never leave the tablet in a hot parked car. Take it with you.** Heat can damage the battery and make it swell or burn, and
 the app cannot warn once the bridge has ended.
 
-## 11. A tablet with Android 13 or later, or with Google services
+## 11. Another tablet: Android 13 or later, Google services, or another size
 
 Not for the MatePad T8. Only when somebody tries another tablet: emulators have shown these, but no real one.
 
@@ -194,3 +194,6 @@ Not for the MatePad T8. Only when somebody tries another tablet: emulators have 
 - [ ] "Tümü" > "Kurulum": below "Bildirim erişimini aç" it explains the lock. Follow it word by word. Write down how the
       tablet's maker names the menu, if it is not "Kısıtlanmış ayarlara izin verme". An early Android 13 has no such menu until it is updated.
 - [ ] From Android 15 on the same below "Düğmelere izin ver".
+- [ ] On a screen of another size: a picture of the home screen, the music and "Tümü". Nothing is cut off or overlaps.
+- [ ] "Harita", with the plain map and while it guides: the two buttons cover none of the buttons of Organic Maps. That they lie
+      over the right end of its menu while it is open is known.

@@ -35,8 +35,14 @@ private val STARS = listOf(
     Offset(1190f, 230f),
 )
 
+/** Of the sky on a screen of 16:10, for which the places of sun and moon are meant. */
+private const val USUAL_HEIGHT = 512f
+
 /** The sun or the moon. */
-internal class Disc(val x: Float, val y: Float, val radius: Float)
+internal class Disc(val x: Float, val y: Float, val radius: Float) {
+    /** The mountains are stretched to the screen, so what goes down behind them has to follow. */
+    fun inSkyOf(height: Float) = Disc(x, y * height / USUAL_HEIGHT, radius)
+}
 
 private const val SUN_FROM_X = 740f
 private const val SUN_TO_RIGHT = 360f
@@ -71,7 +77,7 @@ internal fun Sky(palette: Palette, light: Light, weather: Weather, disc: ((width
             val hills = shape(HILLS)
             val near = shape(NEAR)
             val road = shape(ROAD_PATH)
-            val inSky = disc?.invoke(size.width / unit)
+            val inSky = disc?.invoke(size.width / unit)?.inSkyOf(size.height / unit)
             val moon = inSky?.takeIf { light == Light.NIGHT }?.let { crescent(it, unit) }
             onDrawBehind {
                 drawRect(land.sky)

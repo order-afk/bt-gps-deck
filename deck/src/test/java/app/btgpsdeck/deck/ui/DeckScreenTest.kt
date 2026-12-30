@@ -187,7 +187,7 @@ class DeckScreenTest {
         }
     }
 
-    /** The tablet has 1280x800 pixels. Its density was never read out, but the screens for driving do not depend on it. */
+    /** The T8, less one pixel in both directions. `10 inch` below has exactly its 1280x800. */
     @Test
     @Config(qualifiers = "w853dp-h533dp-land-hdpi", fontScale = 1.3f)
     fun `everything has its place on the whole screen, with a large font too`() = check("full")
@@ -196,6 +196,25 @@ class DeckScreenTest {
     @Test
     @Config(qualifiers = "w1280dp-h692dp-land-mdpi")
     fun `everything has its place next to Android's bars`() = check("bars")
+
+    // Tablets of other sizes. The layout is the same on every Android, so one of them is enough here.
+
+    @Test
+    @Config(sdk = [29], qualifiers = "w1024dp-h600dp-land-mdpi")
+    fun `everything has its place on 7 inch`() = check("7-inch")
+
+    @Test
+    @Config(sdk = [29], qualifiers = "w1024dp-h768dp-land-mdpi")
+    fun `everything has its place on 4 to 3`() = check("4-to-3")
+
+    @Test
+    @Config(sdk = [29], qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun `everything has its place on 10 inch`() = check("10-inch")
+
+    /** The smallest one. Its 56 dp are nearly the 120 of 800. */
+    @Test
+    @Config(sdk = [29], qualifiers = "w731dp-h411dp-land-hdpi")
+    fun `everything has its place on a small screen`() = check("small")
 
     private fun check(size: String) {
         show()
@@ -208,7 +227,16 @@ class DeckScreenTest {
             val name = "${next.name}-${light.name.lowercase()}-$size"
             savePicture(name)
             checkLayout(name, next.mayScroll, next.mayCut)
+            if (next.name.startsWith("music")) checkMusicFillsTheScreen(name)
         }
+    }
+
+    /** What is above the buttons ends as far from them as it begins from the top. */
+    private fun checkMusicFillsTheScreen(name: String) {
+        val volume = compose.onNodeWithContentDescription("Ses").fetchSemanticsNode().boundsInRoot
+        val buttons = compose.onNodeWithText("Geri").fetchSemanticsNode().boundsInRoot
+        val gap = buttons.top - volume.bottom
+        assertTrue("$name: empty strip of ${gap - volume.top}", gap <= volume.top + 2)
     }
 
     private fun checkLayout(name: String, mayScroll: Boolean, mayCut: String?) {

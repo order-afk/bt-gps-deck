@@ -36,7 +36,8 @@ internal fun Block(
 ) {
     Column(
         modifier.background(ground).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 26.dp, vertical = 30.dp),
+            // Less at the end, or "Uygulamalar" breaks on a screen of exactly 1280 px.
+            .padding(start = 26.dp, top = 30.dp, end = 18.dp, bottom = 30.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Icon(icon, ink, 76.dp)

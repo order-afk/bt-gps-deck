@@ -130,7 +130,7 @@ internal fun MusicScreen(music: Music, bars: Bars, outlook: Outlook, light: Ligh
     val colors = remember(seed, light) { musicColors(seed, dark = light != Light.DAY) }
     DrivingScreen(Color(colors.flood)) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().weight(1f).padding(start = 48.dp, top = 44.dp, end = 34.dp)) {
+            Row(Modifier.fillMaxWidth().weight(1f).padding(start = 48.dp, top = 44.dp, end = 34.dp, bottom = 44.dp)) {
                 Picture(music.song, colors, light)
                 Playing(music, colors, Modifier.weight(1f).padding(start = 48.dp, end = 20.dp), actions.seekSong)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -145,27 +145,26 @@ internal fun MusicScreen(music: Music, bars: Bars, outlook: Outlook, light: Ligh
     }
 }
 
-private val PICTURE_HEIGHT = 424.dp
-
 /** The cover, or else a drawn one with the first letter of the song. */
 @Composable
-private fun Picture(song: Song?, colors: MusicColors, light: Light) {
+private fun Picture(song: Song?, colors: MusicColors, light: Light) = BoxWithConstraints(Modifier.fillMaxHeight()) {
+    val room = maxHeight
     val cover = song?.cover
     if (cover != null) {
         val ratio = cover.width.toFloat() / cover.height
         // Most are square. A wide one, like that of a video, is cut at its sides.
-        val width = minOf(PICTURE_HEIGHT * ratio, 380.dp)
+        val width = minOf(room * ratio, room * 0.9f, 440.dp) // On 4:3 the height is no limit, but the title needs its part.
         val shade = if (light == Light.NIGHT) 0.45f else 0f
         Image(
             cover, contentDescription = null,
-            Modifier.width(width).height(minOf(width / ratio, PICTURE_HEIGHT)).drawWithContent {
+            Modifier.width(width).height(minOf(width / ratio, room)).drawWithContent {
                 drawContent()
                 // A white cover would be the brightest thing in the car.
                 drawRect(Color.Black, alpha = shade)
             },
             contentScale = ContentScale.Crop,
         )
-        return
+        return@BoxWithConstraints
     }
     val letter = song?.title?.let(::coverLetter)
     val ink = Color(if (light == Light.DAY) colors.onPlay else colors.bar)
@@ -174,7 +173,7 @@ private fun Picture(song: Song?, colors: MusicColors, light: Light) {
         letter?.let { measurer.measure(it, textStyle(420.sp, FontWeight.ExtraBold, lineHeight = 1.em)) }
     }
     Box(
-        Modifier.width(300.dp).height(PICTURE_HEIGHT).background(Color(colors.play)).clipToBounds().drawBehind {
+        Modifier.width(300.dp).height(room).background(Color(colors.play)).clipToBounds().drawBehind {
             // Cut off at the bottom, like the letters of the places.
             if (result != null) drawText(result, ink, Offset(20.dp.toPx(), size.height + 32.dp.toPx() - result.firstBaseline))
         },
@@ -191,7 +190,7 @@ private fun Playing(music: Music, colors: MusicColors, modifier: Modifier, seek:
     val title = titleOf(music)
     val ink = Color(colors.onFlood)
     val soft = Color(colors.soft)
-    Column(modifier.height(PICTURE_HEIGHT), verticalArrangement = Arrangement.Bottom) {
+    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
             val room = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
             val (size) = rememberFitting(title, TITLE_SIZES, 1.06.em, room)
@@ -294,7 +293,7 @@ private fun LevelBar(name: Int, icon: Int, level: Float, colors: MusicColors, on
     val change by rememberUpdatedState(onChange)
     Column(
         // Wider than what is drawn, so that it is hit without aiming.
-        Modifier.width(120.dp).height(PICTURE_HEIGHT)
+        Modifier.width(120.dp).fillMaxHeight()
             .semantics {
                 contentDescription = text
                 progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f)
@@ -304,8 +303,8 @@ private fun LevelBar(name: Int, icon: Int, level: Float, colors: MusicColors, on
                 }
             }
             .pointerInput(Unit) {
-                val bar = BAR_HEIGHT.toPx()
                 awaitEachGesture {
+                    val bar = size.height - BELOW_BAR.toPx()
                     val down = awaitFirstDown()
                     down.consume()
                     change((1 - down.position.y / bar).coerceIn(0f, 1f))
@@ -318,17 +317,18 @@ private fun LevelBar(name: Int, icon: Int, level: Float, colors: MusicColors, on
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(
-            Modifier.width(92.dp).height(BAR_HEIGHT).clip(RoundedCornerShape(20.dp)).drawBehind {
+            Modifier.width(92.dp).weight(1f).clip(RoundedCornerShape(20.dp)).drawBehind {
                 drawRect(Color(colors.track))
                 val filled = size.height * level
                 drawRect(Color(colors.bar), Offset(0f, size.height - filled), Size(size.width, filled))
             },
         )
-        Icon(icon, Color(colors.onFlood), 52.dp, Modifier.padding(top = 18.dp))
+        Icon(icon, Color(colors.onFlood), 52.dp, Modifier.padding(top = BELOW_BAR - 52.dp))
     }
 }
 
-private val BAR_HEIGHT = 352.dp
+/** For the sign of a bar. */
+private val BELOW_BAR = 72.dp
 
 @Composable
 private fun Buttons(music: Music, colors: MusicColors, outlook: Outlook, light: Light, actions: DeckActions) {
