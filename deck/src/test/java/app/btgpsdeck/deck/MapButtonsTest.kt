@@ -164,23 +164,50 @@ class MapButtonsTest {
         assertEquals(0, windows.size)
     }
 
-    /** See the table in the plan. */
-    @Test
-    fun `leaves the buttons of Organic Maps free and the map its touches`() {
+    /**
+     * What Organic Maps shows in landscape, in dp: at the left at most half of the screen (a place, a route, the search) or the
+     * 360 of its guidance, at the right buttons of 48 that begin [edge] from the side. See the table in the Horizon design.
+     */
+    private fun staysClearOfOrganicMaps(width: Int, edge: Int) {
         start()
         for (name in listOf(R.string.go_home_no_position, R.string.play)) {
-            button(name).assertWidthIsAtLeast(120.dp).assertHeightIsAtLeast(120.dp)
+            button(name).assertWidthIsAtLeast(56.dp).assertHeightIsAtLeast(56.dp)
         }
         val window = windows.single()
         window.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val place = window.layoutParams as WindowManager.LayoutParams
-        val right = 1224 - place.x
-        val left = right - window.measuredWidth
-        assertTrue("$left..$right", left >= 540 + 12 && right <= 1140 - 12)
+        val density = app.resources.displayMetrics.density
+        val right = width - place.x / density
+        val left = right - window.measuredWidth / density
+        assertTrue("$left..$right of $width", left >= maxOf(width / 2, 360) + 8 && right <= width - edge - 48 - 8)
+        // Its message about a missing map is in the middle of the screen, and ends about 80 below that.
+        val top = app.resources.configuration.screenHeightDp - (place.y + window.measuredHeight) / density
+        assertTrue("$top", top >= app.resources.configuration.screenHeightDp / 2 + 80)
         assertTrue(place.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
         assertEquals(WindowManager.LayoutParams.WRAP_CONTENT, place.width)
         assertEquals(WindowManager.LayoutParams.WRAP_CONTENT, place.height)
     }
+
+    @Test
+    fun `leaves Organic Maps free on the T8, and the map its touches`() = staysClearOfOrganicMaps(816, edge = 8)
+
+    @Test
+    @Config(sdk = [29], qualifiers = "w1024dp-h600dp-land-mdpi")
+    fun `leaves Organic Maps free on 7 inch`() = staysClearOfOrganicMaps(1024, edge = 8)
+
+    /** From a smallest width of 720 dp on, Organic Maps keeps twice the distance from the edge. */
+    @Test
+    @Config(sdk = [29], qualifiers = "sw768dp-w1024dp-h768dp-land-mdpi")
+    fun `leaves Organic Maps free on 4 to 3`() = staysClearOfOrganicMaps(1024, edge = 16)
+
+    @Test
+    @Config(sdk = [29], qualifiers = "sw800dp-w1280dp-h800dp-land-mdpi")
+    fun `leaves Organic Maps free on 10 inch`() = staysClearOfOrganicMaps(1280, edge = 16)
+
+    /** With Android's bars at the top and at the side, so Organic Maps takes its layout for less than 400 dp in height. */
+    @Test
+    @Config(sdk = [29], qualifiers = "w683dp-h387dp-land-hdpi")
+    fun `leaves Organic Maps free on a small screen`() = staysClearOfOrganicMaps(683, edge = 8)
 
     @Test
     fun `home leads to the home screen of the deck`() {

@@ -1,6 +1,7 @@
 package app.btgpsdeck.deck.ui
 
 import app.btgpsdeck.core.Sun
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,5 +25,13 @@ class SkyTest {
         assertTrue(day.zipWithNext().all { (a, b) -> a.x < b.x })
         assertTrue(day[0].y > day[1].y && day[1].y > day[2].y && day[3].y < day[4].y)
         assertTrue("half behind the mountains", day[4].y in 340f..420f)
+    }
+
+    /** On 4:3 the sky is 672 high instead of 512, and the mountains are drawn as much higher. */
+    @Test
+    fun `sun goes down with the mountains on a higher screen`() {
+        val setting = discOf(Sun(1.0, 88.0), 1280f)
+        assertEquals("as drawn on the T8", setting.y, setting.inSkyOf(512f).y, 0.01f)
+        assertEquals(setting.y * 672 / 512, setting.inSkyOf(672f).y, 0.01f)
     }
 }

@@ -16,7 +16,7 @@ is the order of work, with a model and an effort for each phase. A phase gets it
 ## What was found on 2026-12-30
 
 - **Screens: fine already.** The picture tests of the driving screens also pass at 7 inch 1024x600, 4:3, 10 inch 1280x800 dp and
-  a small 731x411 dp. On 4:3 the music screen leaves an empty strip.
+  a small 731x411 dp. On 4:3 the music screen leaves an empty strip. *(Settled in Phase 7.)*
 - **Newer Android: not ready to tell.** *(Settled in Phase 6: only the tests were at fault.)* Of the deck's 164 tests, 31 fail on API 33 and on 35. The tests never grant the Bluetooth
   permission that Android 12 introduced, which explains many of them. Whether the app has faults of its own there is unknown.
 - **Google tablets: the largest risk.** *(Settled in Phase 6: it works. See below.)* Organic Maps from its own site and from Google Play takes the position from Google Play
@@ -78,6 +78,18 @@ waits for a drive.
 - Picture tests at the four sizes above, in every scene and light. No empty strip on 4:3. Every touch target at least 56 dp on the
   smallest one.
 - The two buttons over the map cover nothing of Organic Maps in its layouts for wide and for low screens.
+
+**Done on 2026-12-30.** What came out of it, all on the JVM and from the source of Organic Maps, none of it on a real tablet or
+an emulator:
+
+- The picture tests run at the four sizes, in every scene and light. The buttons over the map are tested at the same sizes.
+- **On a screen of exactly 1280x800 px the word "Uygulamalar" broke in "Tümü".** The T8 has that size. The test for it was one
+  pixel smaller and did not see it.
+- The strip on 4:3 is gone, and the sun no longer floats in front of the mountains there.
+- Every touch target has at least 56 dp on the small screen. The narrowest ones have 61.
+- The two buttons keep clear of everything that Organic Maps has on its map, on every size. On large tablets they moved 8 dp to
+  the left. They do lie over the right end of its menu and its choice of layers while one of those is open, on the T8 too. The
+  numbers are in the [design](../specs/2026-12-30-horizon-design.md), "As built for other sizes".
 
 ### Phase 8: setup by brand, and English
 

@@ -33,9 +33,11 @@ import kotlinx.coroutines.launch
 
 /**
  * From the edge of the map to the buttons. The own buttons of Organic Maps end 56 dp from there, so this is in dp like those,
- * and not in parts of the screen.
+ * and not in parts of the screen. On large tablets, by its own measure, they end 64 dp from there.
  */
 private const val FROM_EDGE_DP = 70
+private const val FROM_EDGE_LARGE_DP = 78
+private const val LARGE_FROM_DP = 720
 private const val FROM_BOTTOM_DP = 16
 
 /**
@@ -67,7 +69,8 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
         ).apply {
             val density = context.resources.displayMetrics.density
             gravity = Gravity.BOTTOM or Gravity.END
-            x = (FROM_EDGE_DP * density).toInt()
+            val isLarge = context.resources.configuration.smallestScreenWidthDp >= LARGE_FROM_DP
+            x = ((if (isLarge) FROM_EDGE_LARGE_DP else FROM_EDGE_DP) * density).toInt()
             y = (FROM_BOTTOM_DP * density).toInt()
             title = context.getString(R.string.setup_buttons)
         }

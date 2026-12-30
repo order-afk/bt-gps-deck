@@ -217,6 +217,28 @@ there is access and the player says that it allows it.
 - The line `tablet:` of the log now ends with `over other apps: true` or `false`. If EMUI takes the permission back, it is seen
   there.
 
+## As built for other sizes
+
+Phase 7 of the [roadmap](../plans/2026-12-30-every-tablet-roadmap.md). All of it is **[call]**.
+
+- On 4:3 the sky gets the extra height, and the sun goes down behind the mountains there too. On the music screen the cover, the
+  title and the two bars use that height. A square cover is then up to 440 wide instead of 380.
+- **Organic Maps on other sizes**, from its source (`31a9159`), in dp. All our sizes get its layouts for landscape. The one for
+  low screens (less than 400 dp without Android's bars) only moves its buttons at the left.
+
+| | T8 | 7 inch | 4:3 | 10 inch | small, with Android's bars |
+|---|---|---|---|---|---|
+| width of the map | 816 | 1024 | 1024 | 1280 | 683 |
+| its panels at the left end at (half the screen, or 360 while guiding) | 408 | 512 | 512 | 640 | 360 |
+| **our buttons** | 554 to 746 | 738 to 954 | 670 to 946 | 914 to 1202 | about 474 to 613 |
+| its zoom and position buttons begin at | 760 | 968 | 960 | 1216 | 627 |
+
+- From a smallest width of 720 dp on, Organic Maps keeps 16 dp from the edge and not 8. The buttons then stand 78 dp from the
+  edge instead of 70, so that the gap to the position button stays 14 dp.
+- **Not free: the sheets that Organic Maps opens over its whole map**, like its menu and the choice of map layers. They are up to
+  640 dp wide, in the middle of the bottom edge, so on every size our buttons can lie over their right end, on the T8 too. No
+  place at the bottom avoids that, and the map cannot tell the deck that a sheet is open.
+
 ## Left to the builder
 
 How the landscape is drawn, how the state maps to a sky, file structure, and the exact shapes and colors within the rules
