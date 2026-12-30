@@ -11,6 +11,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
 import android.location.LocationManager
 import android.os.BatteryManager
@@ -161,6 +162,11 @@ class DeckLinkService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        arrangeMapButtons()
+    }
+
     private fun startBridge(wanted: PositionSource) {
         bridgeJob?.cancel()
         source = wanted
@@ -186,7 +192,11 @@ class DeckLinkService : Service() {
         park.onCancel()
     }
 
-    private fun arrangeMapButtons() = mapButtons.show(bridge != null && screenOn && !deckVisible.value)
+    /** Never on an upright screen: the deck is for landscape, and there they cover what others show at the bottom. */
+    private fun arrangeMapButtons() = mapButtons.show(
+        bridge != null && screenOn && !deckVisible.value &&
+            resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT,
+    )
 
     /** Looks at power and screen again. Everything that keeps running on a parked car's battery ends in here. */
     private fun checkDriveEnd() {

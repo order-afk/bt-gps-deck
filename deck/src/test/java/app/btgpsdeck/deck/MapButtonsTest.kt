@@ -129,6 +129,24 @@ class MapButtonsTest {
         assertEquals(1, windows.size)
     }
 
+    /** The deck is for landscape only. Upright, they would cover what Organic Maps and the launcher show at the bottom. */
+    @Test
+    fun `gone while the tablet is upright, and back when it is turned back`() {
+        fun turn(qualifiers: String) {
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            service!!.get().onConfigurationChanged(app.resources.configuration)
+            pass(0)
+        }
+        start()
+        val bridge = service!!.get()
+        assertEquals(1, windows.size)
+        turn("w533dp-h816dp-port")
+        assertEquals(0, windows.size)
+        turn("w816dp-h533dp-land")
+        assertEquals(1, windows.size)
+        assertFalse(shadowOf(bridge).isStoppedBySelf)
+    }
+
     @Test
     fun `without the permission nothing is shown, and the bridge goes on`() {
         ShadowSettings.setCanDrawOverlays(false)
