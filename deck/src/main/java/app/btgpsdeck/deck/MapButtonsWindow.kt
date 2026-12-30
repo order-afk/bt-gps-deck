@@ -32,8 +32,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * From the edge of the map to the buttons. The own buttons of Organic Maps end 56 dp from there, and the last one of its row
- * in the middle is 274 dp away on the T8. In dp like those, and not in parts of the screen.
+ * From the edge of the map to the buttons. The own buttons of Organic Maps end 56 dp from there, so this is in dp like those,
+ * and not in parts of the screen.
  */
 private const val FROM_EDGE_DP = 70
 private const val FROM_BOTTOM_DP = 16

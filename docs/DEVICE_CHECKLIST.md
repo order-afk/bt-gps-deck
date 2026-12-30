@@ -54,7 +54,7 @@ Open BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, w
 
 - [ ] Both apps swiped away and the phone locked in a pocket: open BT GPS Tablet, it says "Canlı". Note how long it took.
       This is the most important line of the list. If it fails, send both logs before anything else.
-- [ ] Organic Maps shows the position.
+- [x] Organic Maps shows the position. 2026-12-30.
 - [x] "Tümü" > "Kurulum" > "Kayıtları paylaş": the line that begins with `tablet:`. 2026-12-30: `1224x800, 240 dpi, font 1.0,
       low memory: false`, so the names of songs and the buttons over the map are possible.
 - [ ] The main screen fills the whole tablet, without Android's bars. Nothing is cut off or overlaps. Take a picture of it.
@@ -105,10 +105,10 @@ Wait for "Canlı" before each of them.
 
 ### Buttons over the map (optional)
 
-- [ ] "Tümü" > "Kurulum" > "Düğmelere izin ver" opens the page where BT GPS Tablet may be shown over other apps. Allow it, go
+- [x] "Tümü" > "Kurulum" > "Düğmelere izin ver" opens the page where BT GPS Tablet may be shown over other apps. Allow it, go
       back: the setup says "✓ Harita üstündeki düğmeler".
-- [ ] "Harita": two buttons at the bottom right. They cover none of the buttons of Organic Maps, neither with the plain map nor
-      while it guides. Take a picture of both.
+- [x] "Harita": two buttons at the bottom right. They cover none of the buttons of Organic Maps, neither with the plain map nor
+      while it guides. 2026-12-30: right on both pictures.
 - [ ] The left one leads to the home screen, also when the deck was left on "Kurulum". On the deck the two buttons are gone.
 - [ ] The right one pauses and resumes the music, and the map stays in front. With no player running it says "Müzik başlamadı"
       after some seconds.
@@ -116,7 +116,7 @@ Wait for "Canlı" before each of them.
       goes back.
 - [ ] The map moves and zooms as smoothly as before. If not, compare once with the permission taken away.
 - [ ] Unplug and let the countdown run out: the buttons are gone from the map.
-- [ ] Still allowed after a restart of the tablet and on the next day. If not, send the line `tablet:` of the log. Android may
+- [ ] Still allowed after a restart of the tablet (yes, 2026-12-30) and on the next day. If not, send the line `tablet:` of the log. Android may
       list its own silent message that the app is shown over others. That is normal.
 
 ### Home app (optional)

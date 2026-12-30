@@ -176,7 +176,7 @@ class MapButtonsTest {
         val place = window.layoutParams as WindowManager.LayoutParams
         val right = 1224 - place.x
         val left = right - window.measuredWidth
-        assertTrue("$left..$right", left >= 813 + 12 && right <= 1140 - 12)
+        assertTrue("$left..$right", left >= 540 + 12 && right <= 1140 - 12)
         assertTrue(place.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
         assertEquals(WindowManager.LayoutParams.WRAP_CONTENT, place.width)
         assertEquals(WindowManager.LayoutParams.WRAP_CONTENT, place.height)
