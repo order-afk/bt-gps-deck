@@ -25,15 +25,20 @@ of work.
 ## Where they stand
 
 The T8 keeps Android's bar at the side, so a map has 1224 x 800 px and not the 1280 of the drawing. In Organic Maps
-`e3a3e1f`, at 1.5 px per dp:
+`e3a3e1f`, at 1.5 px per dp, and the same on two screenshots of the T8 from 2026-12-30:
 
 | | from | to |
 |---|---|---|
-| its menu button, the last one of the bottom row (300 dp in the middle, 8 + 8 dp of padding) | 741 | 813 |
+| its row at the bottom left, with the menu as the last button | 12 | 438 |
+| while guiding, its panel (360 dp) | 0 | 540 |
 | its position and zoom buttons (48 dp, 8 dp from the edge) | 1140 | 1212 |
 
-So 327 px are free for 288. At 116 px from the edge, as in the drawing, only 7 px would be left next to the menu. **70 dp
-(105 px)** leaves 18 and 21. The distance is in dp, as those of Organic Maps are.
+The buttons are 288 px wide and stand **70 dp (105 px)** from the edge, at 831 to 1119. The distance is in dp, as those of
+Organic Maps are.
+
+*Corrected on 2026-12-30:* this plan first took the row for one in the middle of the screen, and moved the buttons from 116 to
+105 px to keep clear of it. On a wide screen the row is at the left (`values-land/layouts.xml`), so 116 would have been free as
+well. The place works, so it stays.
 
 ## Review Focus
 

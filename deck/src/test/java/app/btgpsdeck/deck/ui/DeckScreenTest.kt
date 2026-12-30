@@ -120,7 +120,7 @@ private val APPS = listOf("Ayarlar", "Dosyalar", "Müzik", "Organic Maps", "Ses 
 private fun overMap(name: String, hasPosition: Boolean, playing: Boolean) = Scene(name) {
     val light = it.sun.light
     DrivingScreen(if (light == Light.NIGHT) Color(0xFF1F2A30) else Color(0xFFE4E9E3)) {
-        for ((x, y) in listOf(12 to 12, 12 to 156, 12 to 236, 411 to 12)) {
+        for ((x, y) in listOf(12 to 12, 12 to 156, 12 to 236)) {
             Box(Modifier.align(Alignment.BottomEnd).offset((-x).dp, (-y).dp).size(72.dp).background(Color.White, CircleShape))
         }
         Box(Modifier.align(Alignment.BottomEnd).offset((-105).dp, (-24).dp)) { MapButtons(light, hasPosition, playing, {}, {}) }
