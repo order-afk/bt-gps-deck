@@ -108,6 +108,25 @@ Wait for "Canlı" before each of them.
 - [ ] On the music screen the bar of the song has a grip. Tap or drag it, in Fossify and in one other app: the song goes on from
       there after the finger is lifted. A live stream has no grip.
 
+### Radio (optional)
+
+- [ ] Does the T8 have an FM radio app of its own? Name: ____________. If there is none, do the steps with Transistor from F-Droid.
+- [ ] "Tümü" > "Kurulum" > "Radyo uygulamasını seç" offers it, if need be after "Diğer uygulamaları da göster". The choice of the
+      music app stays as it was. "Tümü" now has "Radyo".
+- [ ] "Radyo" shows one of three things. Note which one: large station tiles / "Geri, Çal, Duraklat, İleri" / one button that
+      opens the app. Send a picture and the log lines with `radio:`.
+- [ ] **AUX cable as the antenna:** an FM app needs a plugged cable, or it plays nothing. Does the cable to the car do as an
+      antenna, with the engine off and on? Does the FM app still play through the cable, and not from the tablet's speaker?
+- [ ] Start the radio, go to the home screen: the card shows the radio. "Harita": the button over the map pauses and resumes it.
+      If the sign is play and pause in one, the app does not tell whether it plays, and the first tap may do nothing.
+- [ ] Start music while the radio plays: the radio stops, and the card shows the music. The other way round: the music stops. If
+      both play at once, note it.
+- [ ] **Directions spoken over the radio**, while Organic Maps guides: they can be understood, and the radio gets quieter or
+      stops meanwhile and comes back. A tuner in hardware may ignore them.
+- [ ] Transistor, with some stations saved in it: its stations are large tiles, and a tap starts one, also without notification
+      access. Internet through the phone is enough.
+- [ ] Remove the chosen radio app, open the deck: no radio is left, and the music works as before.
+
 ### Buttons over the map (optional)
 
 - [x] "Tümü" > "Kurulum" > "Düğmelere izin ver" opens the page where BT GPS Tablet may be shown over other apps. Allow it, go

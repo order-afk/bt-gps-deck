@@ -597,6 +597,53 @@ class MainActivityTest {
     }
 
     @Test
+    fun `radio app is chosen in the setup next to the music, opened from its screen, and may be removed`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        // Takes no keys, as the radio of a tablet's maker may do.
+        val main = ComponentName("com.maker.fmradio", "Main")
+        shadowOf(app.packageManager).addActivityIfNotPresent(main).nonLocalizedLabel = "FM Radyo"
+        val launcher = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        shadowOf(app.packageManager).addIntentFilterForActivity(main, launcher)
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(main.packageName).applicationInfo!!.nonLocalizedLabel = "FM Radyo"
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SETUP)).use {
+            text(app.getString(R.string.radio_now, app.getString(R.string.radio_none))).performScrollTo()
+            button(R.string.done).performClick()
+            sign(R.string.everything).performClick()
+            text(app.getString(R.string.radio)).assertDoesNotExist()
+            compose.onNode(hasText("ayar", substring = true) and hasText("ksik", substring = true)).performClick()
+
+            button(R.string.radio_choose).performClick()
+            button(R.string.player_show_all).performClick()
+            compose.waitUntil(5000) { compose.onAllNodesWithText("FM Radyo").fetchSemanticsNodes().isNotEmpty() }
+            text("FM Radyo").performScrollTo().performClick()
+            text(app.getString(R.string.radio_now, "FM Radyo")).performScrollTo()
+            text(app.getString(R.string.player_now, app.getString(R.string.player_automatic))).performScrollTo()
+
+            button(R.string.done).performClick()
+            sign(R.string.music) // Nothing was started yet, so the place is the music's.
+            sign(R.string.everything).performClick()
+            sign(R.string.radio).performClick()
+            text(app.getString(R.string.radio_only_open)).assertIsDisplayed()
+            shadowOf(app).clearNextStartedActivities()
+            text(app.getString(R.string.open_named_app, "FM Radyo")).performClick()
+            assertEquals(main.packageName, shadowOf(app).nextStartedActivity.`package`)
+            sign(R.string.go_home).performClick()
+            text("FM Radyo").assertIsDisplayed()
+            compose.onNodeWithContentDescription(app.getString(R.string.open_app)).performClick()
+            assertEquals(main.packageName, shadowOf(app).nextStartedActivity.`package`)
+
+            text("FM Radyo").performClick()
+            it.moveToState(Lifecycle.State.CREATED)
+            shadowOf(app.packageManager).clearIntentFilterForActivity(main)
+            shadowOf(app.packageManager).removePackage(main.packageName)
+            it.moveToState(Lifecycle.State.RESUMED)
+            isAtHome()
+            assertEquals(app.getString(R.string.radio_removed), ShadowToast.getTextOfLatestToast())
+            sign(R.string.music)
+        }
+    }
+
+    @Test
     fun `names of songs and the brightness are offered in the setup, and are never missing`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         val ops = shadowOf(app.getSystemService(AppOpsManager::class.java))

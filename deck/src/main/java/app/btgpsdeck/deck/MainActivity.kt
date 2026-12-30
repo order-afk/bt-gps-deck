@@ -63,8 +63,11 @@ import app.btgpsdeck.deck.apps.start
 import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.music.Levels
 import app.btgpsdeck.deck.music.MusicAccess
-import app.btgpsdeck.deck.music.MusicRemote
 import app.btgpsdeck.deck.music.PlayerScreen
+import app.btgpsdeck.deck.music.Reach
+import app.btgpsdeck.deck.music.SoundRemote
+import app.btgpsdeck.deck.music.Source
+import app.btgpsdeck.deck.music.Station
 import app.btgpsdeck.deck.music.nameOfApp
 import app.btgpsdeck.deck.music.playerPackages
 import app.btgpsdeck.deck.places.OrganicMaps
@@ -86,6 +89,8 @@ import app.btgpsdeck.deck.ui.MusicScreen
 import app.btgpsdeck.deck.ui.NIGHT
 import app.btgpsdeck.deck.ui.Now
 import app.btgpsdeck.deck.ui.ParkingScreen
+import app.btgpsdeck.deck.ui.RadioActions
+import app.btgpsdeck.deck.ui.RadioScreen
 import app.btgpsdeck.deck.ui.rememberNow
 import app.btgpsdeck.deck.ui.rememberOutlook
 import kotlinx.coroutines.Job
@@ -100,9 +105,11 @@ class MainActivity : ComponentActivity() {
     private val choice by lazy { PhoneChoice(this) }
     private val map: MapLauncher by lazy { OrganicMaps(this) }
     private val store: PlaceStore by lazy { SavedPlaces(this) }
-    private val remote by lazy { MusicRemote(this) }
+    private val sound by lazy { SoundRemote(this, lifecycleScope) }
+    private val remote get() = sound.music
     private val levels by lazy { Levels(this) }
     private var startingMusic: Job? = null
+    private var startingRadio: Job? = null
     private var screen by mutableStateOf(Screen.STATUS)
 
     /** Goes up whenever the user comes back from another screen. */
@@ -122,7 +129,8 @@ class MainActivity : ComponentActivity() {
 
     private enum class Screen(val isForDriving: Boolean = false) {
         STATUS(isForDriving = true), EVERYTHING(isForDriving = true), APPS(isForDriving = true), MUSIC(isForDriving = true),
-        NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, CHOOSE_PLAYER, PLACES,
+        RADIO(isForDriving = true),
+        NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, CHOOSE_PLAYER, CHOOSE_RADIO, PLACES,
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -165,14 +173,16 @@ class MainActivity : ComponentActivity() {
         DeckLinkService.deckVisible.value = true
         connectOrAsk()
         registerReceiver(onPower, IntentFilter(Intent.ACTION_POWER_CONNECTED))
-        remote.start()
+        sound.start()
+        leaveRadioIfGone()
         levels.start()
     }
 
     override fun onStop() {
         unregisterReceiver(onPower)
         startingMusic?.cancel()
-        remote.stop()
+        startingRadio?.cancel()
+        sound.stop()
         levels.stop()
         DeckLinkService.deckVisible.value = false
         super.onStop()
@@ -191,7 +201,7 @@ class MainActivity : ComponentActivity() {
         if (remote.music.value.starting) return
         val from = screen
         startingMusic = lifecycleScope.launch {
-            if (remote.toggle() || screen != from) return@launch
+            if (sound.toggleMusic() || screen != from) return@launch
             val player = remote.chosen
             val page = player?.let(packageManager::getLaunchIntentForPackage)
             val text = if (page != null) {
@@ -203,6 +213,48 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
             if (page != null) open(page, R.string.cannot_open_app)
         }
+    }
+
+    private fun toggleRadio() = commandRadio { sound.toggleRadio() }
+
+    /** An app that does not answer is opened, like a player. One that takes no keys is opened at once. */
+    private fun commandRadio(command: suspend () -> Boolean) {
+        val radio = sound.radio.radio.value
+        if (radio == null || radio.starting) return
+        if (radio.reach == Reach.OPEN) return openRadio()
+        val from = screen
+        startingRadio = lifecycleScope.launch {
+            if (command() || leaveRadioIfGone() || screen != from) return@launch
+            Toast.makeText(this@MainActivity, getString(R.string.radio_not_started, radio.name), Toast.LENGTH_LONG).show()
+            openRadio()
+        }
+    }
+
+    /** The screen itself says when it did not work, as the other stations are still there to be tried. */
+    private fun playStation(station: Station) {
+        startingRadio?.cancel()
+        startingRadio = lifecycleScope.launch { if (!sound.play(station)) leaveRadioIfGone() }
+    }
+
+    private fun openRadio() {
+        val page = sound.radio.chosen?.let(packageManager::getLaunchIntentForPackage)
+        if (page == null) {
+            if (!leaveRadioIfGone()) Toast.makeText(this, R.string.cannot_open_app, Toast.LENGTH_LONG).show()
+            return
+        }
+        // Nobody will tell whether it is started there.
+        if (sound.radio.radio.value?.playing == null) sound.openedRadio()
+        open(page, R.string.cannot_open_app)
+    }
+
+    /** True: the app was removed. */
+    private fun leaveRadioIfGone(): Boolean {
+        if (sound.radio.radio.value != null) return false
+        if (screen == Screen.RADIO) {
+            screen = Screen.STATUS
+            Toast.makeText(this, R.string.radio_removed, Toast.LENGTH_LONG).show()
+        }
+        return true
     }
 
     private fun openSetupIfAsked(intent: Intent) {
@@ -243,7 +295,7 @@ class MainActivity : ComponentActivity() {
         val phoneChosen = SetupItem.PHONE_CHOSEN !in missing
         val back = when {
             screen == Screen.APPS -> Screen.EVERYTHING
-            screen == Screen.CHOOSE_PLAYER || !phoneChosen -> Screen.SETUP
+            screen == Screen.CHOOSE_PLAYER || screen == Screen.CHOOSE_RADIO || !phoneChosen -> Screen.SETUP
             else -> Screen.STATUS
         }
         BackHandler(screen != Screen.NEEDS_PERMISSION && screen != back) { screen = back }
@@ -300,15 +352,27 @@ class MainActivity : ComponentActivity() {
                 nextSong = remote::next,
                 previousSong = remote::previous,
                 seekSong = remote::seekTo,
+                radio = RadioActions(
+                    show = { screen = Screen.RADIO },
+                    toggle = ::toggleRadio,
+                    play = { commandRadio { sound.playRadio() } },
+                    pause = sound.radio::pause,
+                    next = sound.radio::next,
+                    previous = sound.radio::previous,
+                    tune = ::playStation,
+                    open = ::openRadio,
+                ),
             )
         }
         val outlook = rememberOutlook(state)
         val music by remote.music.collectAsState()
+        val radio by sound.radio.radio.collectAsState()
+        val source by sound.source.collectAsState()
         val light = now.sun.light
         val parkSeconds = tablet.parkSeconds
         when {
             parkSeconds != null -> ParkingScreen(parkSeconds, light) { DeckLinkService.keepOn(this) }
-            screen == Screen.EVERYTHING -> EverythingScreen(outlook, light, places, missing, actions)
+            screen == Screen.EVERYTHING -> EverythingScreen(outlook, light, places, missing, radio != null, actions)
             screen == Screen.APPS -> {
                 val apps by produceState<List<InstalledApp>?>(null, visit) { value = installedApps(this@MainActivity) }
                 AppsScreen(apps, outlook, light, open = { open(it.start(), R.string.cannot_open_app) }, actions.home)
@@ -317,7 +381,11 @@ class MainActivity : ComponentActivity() {
                 val bars = Bars(levels.volume, levels.brightness, levels::changeVolume, levels::changeBrightness)
                 MusicScreen(music, bars, outlook, light, actions)
             }
-            else -> DeckScreen(outlook, tablet, now, places, music, missing.size, actions)
+            screen == Screen.RADIO && radio != null -> {
+                LaunchedEffect(visit) { sound.radio.browse() }
+                radio?.let { RadioScreen(it, outlook, light, actions) }
+            }
+            else -> DeckScreen(outlook, tablet, now, places, music, missing.size, actions, radio.takeIf { source == Source.RADIO })
         }
     }
 
@@ -325,7 +393,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Form(state: DeckState, places: List<Place>, missing: Set<SetupItem>, done: (() -> Unit)?) {
         when (screen) {
-            Screen.STATUS, Screen.EVERYTHING, Screen.APPS, Screen.MUSIC -> Unit // For driving.
+            Screen.STATUS, Screen.EVERYTHING, Screen.APPS, Screen.MUSIC, Screen.RADIO -> Unit // For driving.
             Screen.NEEDS_PERMISSION -> {
                 Label(stringResource(R.string.bluetooth_permission))
                 BigButton(stringResource(R.string.allow)) {
@@ -347,20 +415,21 @@ class MainActivity : ComponentActivity() {
                     maySetBrightness = levels.brightness != null,
                     mayCoverMap = remember(visit, look) { Settings.canDrawOverlays(this) },
                     player = remote.chosen?.let(::nameOfApp),
+                    radio = sound.radio.chosen?.let(::nameOfApp),
                     open = { open(it) },
                     choosePhone = { screen = Screen.CHOOSE_PHONE },
                     choosePlayer = { screen = Screen.CHOOSE_PLAYER },
+                    chooseRadio = { screen = Screen.CHOOSE_RADIO },
                     shareLog = ::shareLog,
                     done = done,
                 )
             }
             Screen.CHOOSE_PHONE -> ChoosePhone(remember(visit, look, state.bluetoothOff) { pairedPhones() })
-            Screen.CHOOSE_PLAYER -> {
-                val apps by produceState<List<InstalledApp>?>(null, visit) { value = installedApps(this@MainActivity) }
-                PlayerScreen(apps, remember(visit) { playerPackages() }, remote.chosen) {
-                    remote.choose(it)
-                    screen = Screen.SETUP
-                }
+            Screen.CHOOSE_PLAYER -> ChooseApp(R.string.player, R.string.player_help, R.string.player_automatic, remote.chosen) {
+                sound.chooseMusic(it)
+            }
+            Screen.CHOOSE_RADIO -> ChooseApp(R.string.radio_app, R.string.radio_app_help, R.string.radio_none, sound.radio.chosen) {
+                sound.chooseRadio(it)
             }
             Screen.PLACES -> PlacesScreen(
                 places, state.lastFix,
@@ -368,6 +437,15 @@ class MainActivity : ComponentActivity() {
                 remove = { lifecycleScope.launch { store.remove(it) } },
                 back = { screen = Screen.STATUS },
             )
+        }
+    }
+
+    @Composable
+    private fun ChooseApp(title: Int, help: Int, none: Int, chosen: String?, choose: (String?) -> Unit) {
+        val apps by produceState<List<InstalledApp>?>(null, visit) { value = installedApps(this@MainActivity) }
+        PlayerScreen(title, help, none, apps, remember(visit) { playerPackages() }, chosen) {
+            choose(it)
+            screen = Screen.SETUP
         }
     }
 

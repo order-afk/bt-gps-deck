@@ -35,6 +35,7 @@ import app.btgpsdeck.deck.Place
 import app.btgpsdeck.deck.R
 import app.btgpsdeck.deck.TabletState
 import app.btgpsdeck.deck.music.Music
+import app.btgpsdeck.deck.music.Radio
 import kotlin.math.roundToInt
 
 internal class DeckActions(
@@ -54,12 +55,15 @@ internal class DeckActions(
     val previousSong: () -> Unit,
     /** To this many milliseconds from the beginning of the song. */
     val seekSong: (Long) -> Unit,
+    val radio: RadioActions = RadioActions(),
 )
 
 /** The sky is there to be looked at, the ground to be touched. */
 @Composable
 internal fun DeckScreen(
     outlook: Outlook, tablet: TabletState, now: Now, places: List<Place>, music: Music, missing: Int, actions: DeckActions,
+    /** What was started last, if that is the radio. Otherwise the place belongs to the music. */
+    radio: Radio? = null,
 ) {
     val light = now.sun.light
     val palette = palette(light, outlook.weather)
@@ -81,7 +85,7 @@ internal fun DeckScreen(
                     Plate(stringResource(R.string.tablet_hot, degrees), 36.sp, palette, place)
                 }
             }
-            Ground(places, music, missing, palette, isStopped = outlook.title == R.string.stopped, actions)
+            Ground(places, music, radio, missing, palette, isStopped = outlook.title == R.string.stopped, actions)
         }
     }
 }
@@ -152,7 +156,7 @@ internal val GROUND_HEIGHT = 288.dp
 
 @Composable
 private fun Ground(
-    places: List<Place>, music: Music, missing: Int, palette: Palette, isStopped: Boolean, actions: DeckActions,
+    places: List<Place>, music: Music, radio: Radio?, missing: Int, palette: Palette, isStopped: Boolean, actions: DeckActions,
 ) {
     Row(Modifier.fillMaxWidth().height(GROUND_HEIGHT)) {
         val map = Modifier.weight(430f).fillMaxHeight()
@@ -172,7 +176,8 @@ private fun Ground(
                 Modifier.weight(400f).fillMaxHeight(), 44.sp, actions.editPlaces,
             )
         }
-        MusicBlock(music, palette, Modifier.weight(330f).fillMaxHeight(), actions)
+        val sound = Modifier.weight(330f).fillMaxHeight()
+        if (radio != null) RadioBlock(radio, palette, sound, actions.radio) else MusicBlock(music, palette, sound, actions)
         Everything(missing, palette, Modifier.weight(120f).fillMaxHeight(), actions.everything)
     }
 }

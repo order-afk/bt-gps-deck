@@ -1,8 +1,11 @@
 package app.btgpsdeck.deck
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.BatteryManager
@@ -244,6 +247,35 @@ class MapButtonsTest {
         button(R.string.play).performClick()
         pass(0)
         assertEquals(KeyEvent.KEYCODE_MEDIA_PLAY, audio.dispatchedMediaKeyEvents.last().keyCode)
+    }
+
+    @Test
+    fun `radio that was started last has the button, and is opened if it takes no keys`() {
+        val main = ComponentName("com.maker.fmradio", "Main")
+        shadowOf(app.packageManager).addActivityIfNotPresent(main)
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(main.packageName).applicationInfo!!.nonLocalizedLabel = "FM Radyo"
+        val launcher = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        shadowOf(app.packageManager).addIntentFilterForActivity(main, launcher)
+        app.getSharedPreferences("music", Context.MODE_PRIVATE).edit().putString("radio", main.packageName).commit()
+        start()
+        button(R.string.play).assertExists() // Music, as before.
+        deckIsSeen(true)
+        app.getSharedPreferences("music", Context.MODE_PRIVATE).edit().putBoolean("radio_last", true).commit()
+        deckIsSeen(false)
+        button(R.string.open_app).performClick()
+        assertEquals(main.packageName, shadowOf(app).nextStartedActivity.`package`)
+
+        deckIsSeen(true)
+        val keys = ComponentName(main.packageName, "Keys")
+        shadowOf(app.packageManager).addReceiverIfNotPresent(keys)
+        shadowOf(app.packageManager).addIntentFilterForReceiver(keys, IntentFilter(Intent.ACTION_MEDIA_BUTTON))
+        deckIsSeen(false)
+        shadowOf(app).clearBroadcastIntents()
+        button(R.string.play_or_pause).performClick()
+        pass(0)
+        val events = shadowOf(app).broadcastIntents.filter { it.action == Intent.ACTION_MEDIA_BUTTON }
+        assertEquals(listOf(keys, keys), events.map { it.component })
+        assertNull(ShadowToast.getTextOfLatestToast())
     }
 
     @Test

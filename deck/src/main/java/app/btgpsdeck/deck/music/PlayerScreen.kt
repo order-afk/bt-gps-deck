@@ -12,19 +12,24 @@ import app.btgpsdeck.deck.apps.InstalledApp
 import app.btgpsdeck.deck.ui.BigButton
 import app.btgpsdeck.deck.ui.Label
 
-/** [players] are the packages that answer to music buttons. [apps] is null while they are looked up. */
+/**
+ * One app, or [none]. [players] are the packages that answer to music buttons. [apps] is null while they are looked up.
+ */
 @Composable
-internal fun PlayerScreen(apps: List<InstalledApp>?, players: Set<String>, chosen: String?, choose: (String?) -> Unit) {
+internal fun PlayerScreen(
+    title: Int, help: Int, none: Int,
+    apps: List<InstalledApp>?, players: Set<String>, chosen: String?, choose: (String?) -> Unit,
+) {
     // An app that plays only after it was opened by hand, like some radios, is not among the players.
     var showsAll by remember { mutableStateOf(false) }
-    Label(stringResource(R.string.player), size = 32.sp)
-    Label(stringResource(R.string.player_help))
+    Label(stringResource(title), size = 32.sp)
+    Label(stringResource(help))
 
     @Composable
     fun Choice(name: String, packageName: String?) =
         BigButton(if (packageName == chosen) stringResource(R.string.item_done, name) else name) { choose(packageName) }
 
-    Choice(stringResource(R.string.player_automatic), null)
+    Choice(stringResource(none), null)
     for (app in apps.orEmpty()) {
         val packageName = app.component.packageName
         if (showsAll || packageName in players || packageName == chosen) Choice(app.name, packageName)

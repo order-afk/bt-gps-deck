@@ -1,0 +1,122 @@
+package app.btgpsdeck.deck.music
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.AudioAttributes
+import android.media.AudioPlaybackConfiguration
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
+import app.btgpsdeck.core.cover.CoverSeed
+
+/**
+ * An app that plays, as far as it tells. Keeps the last answers, as each question to it would copy its cover again. Android
+ * only tells about the ones that it lists, so [onClosed] is for the one that was started here.
+ */
+internal class Player(
+    context: Context, val controller: MediaController, onChange: () -> Unit, onClosed: () -> Unit = {},
+) {
+    private var playback: PlaybackState? = controller.playbackState
+    var song: Song? = controller.metadata?.toSong()
+        private set
+
+    /** The app's own name for what it plays, if it gives one. A station has the same one in the app's list. */
+    var mediaId: String? = controller.metadata?.mediaId()
+        private set
+
+    val name: String? = context.nameOfApp(controller.packageName)
+
+    val isPlaying: Boolean
+        get() = playback?.state in PLAYING
+
+    /** Null: it says nothing about it, as an app for a tuner in hardware may do. */
+    val isPlayingOrUnknown: Boolean?
+        get() = isPlaying.takeUnless { playback == null || playback?.state == PlaybackState.STATE_NONE }
+
+    val progress: Progress?
+        get() = playback?.takeIf { it.position >= 0 && it.lastPositionUpdateTime > 0 }?.let {
+            Progress(it.position, if (isPlaying) it.playbackSpeed else 0f, it.lastPositionUpdateTime)
+        }
+
+    val canSeek: Boolean
+        get() = (playback?.actions ?: 0) and PlaybackState.ACTION_SEEK_TO != 0L
+
+    private val callback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            playback = state
+            onChange()
+        }
+
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            song = metadata?.toSong()
+            mediaId = metadata?.mediaId()
+            onChange()
+        }
+
+        override fun onSessionDestroyed() = onClosed()
+    }
+
+    init {
+        controller.registerCallback(callback, Handler(Looper.getMainLooper()))
+    }
+
+    fun close() = controller.unregisterCallback(callback)
+}
+
+/** The sessions of all apps, which Android only shows with [MusicAccess]. */
+internal class ActiveSessions(private val context: Context, onChange: (List<MediaController>) -> Unit) {
+    private val sessions = context.getSystemService(MediaSessionManager::class.java)
+    private val listener = MediaSessionManager.OnActiveSessionsChangedListener { onChange(it.orEmpty()) }
+
+    /** Those of now, and from then on every change. Null: no access. */
+    fun start(): List<MediaController>? {
+        if (!MusicAccess.isGranted(context)) return null
+        return try {
+            val access = MusicAccess.component(context)
+            sessions.addOnActiveSessionsChangedListener(listener, access, Handler(Looper.getMainLooper()))
+            sessions.getActiveSessions(access)
+        } catch (_: SecurityException) {
+            null // It was taken away between the question and this.
+        }
+    }
+
+    fun stop() = sessions.removeOnActiveSessionsChangedListener(listener)
+}
+
+/** Music, and nothing that is spoken: directions have a usage of their own. */
+internal fun List<AudioPlaybackConfiguration>.isMusicHeard() = any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
+
+private fun MediaMetadata.mediaId(): String? = getString(MediaMetadata.METADATA_KEY_MEDIA_ID)?.ifEmpty { null }
+
+private val PLAYING = setOf(
+    PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_FAST_FORWARDING,
+    PlaybackState.STATE_REWINDING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+)
+
+private fun MediaMetadata.toSong(): Song? {
+    // The description knows which of the many titles a player means.
+    val title = description.title?.toString()?.trim().orEmpty().ifEmpty { return null }
+    val artist = getString(MediaMetadata.METADATA_KEY_ARTIST) ?: description.subtitle?.toString()
+    val cover = (getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: getBitmap(MediaMetadata.METADATA_KEY_ART) ?: description.iconBitmap)
+        ?.takeIf { it.width > 0 && it.height > 0 }
+    return Song(
+        title,
+        artist?.trim()?.ifEmpty { null },
+        cover?.asImageBitmap(),
+        cover?.seed(),
+        getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it > 0 },
+    )
+}
+
+private fun Bitmap.seed(): CoverSeed {
+    val readable = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+    val size = CoverSeed.SAMPLE_SIZE
+    val pixels = IntArray(size * size)
+    readable.scale(size, size).getPixels(pixels, 0, size, 0, 0, size, size)
+    return CoverSeed.of(pixels)
+}

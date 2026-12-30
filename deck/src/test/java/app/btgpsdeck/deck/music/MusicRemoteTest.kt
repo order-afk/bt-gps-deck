@@ -17,6 +17,7 @@ import app.btgpsdeck.core.cover.CoverSeed
 import app.btgpsdeck.deck.eventLog
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -47,6 +48,8 @@ class MusicRemoteTest {
         var offer: MediaSession.Token? = null
         val asked = mutableListOf<String>()
         var released = 0
+        override fun offerOf(packageName: String) = Offer(session = true, keys = true)
+        override fun stations() = emptyFlow<List<Station>>()
         override suspend fun connect(packageName: String) = offer.also { asked += packageName }
         override fun knock(packageName: String, key: KeyEvent) = asked.add("$packageName ${key.keyCode}")
         override fun release() = run { released++; Unit }
