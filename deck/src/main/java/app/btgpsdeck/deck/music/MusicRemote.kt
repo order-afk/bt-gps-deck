@@ -1,20 +1,12 @@
 package app.btgpsdeck.deck.music
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
-import android.media.MediaMetadata
 import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.scale
-import app.btgpsdeck.core.cover.CoverSeed
 import app.btgpsdeck.deck.log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,10 +15,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 
-private const val ANSWER_WITHIN_MS = 4000L
+internal const val ANSWER_WITHIN_MS = 4000L
 
 /** A player that has to be started first needs more time on this tablet. */
-private const val WAKE_WITHIN_MS = 8000L
+internal const val WAKE_WITHIN_MS = 8000L
 
 /** Only to see in the log whether it worked. */
 private const val PAUSE_WITHIN_MS = 2000L
@@ -45,7 +37,7 @@ internal class MusicRemote(
     private val send: (MediaController, KeyEvent) -> Unit = { player, key -> player.dispatchMediaButtonEvent(key) },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
-    private val sessions = context.getSystemService(MediaSessionManager::class.java)
+    private val sessions = ActiveSessions(context, ::follow)
     private val main = Handler(Looper.getMainLooper())
     private val mutableMusic = MutableStateFlow(Music())
     val music: StateFlow<Music> = mutableMusic.asStateFlow()
@@ -62,16 +54,41 @@ internal class MusicRemote(
     private var players = emptyList<Player>()
     private var isHeard = false
 
+    /** The chosen radio app. Its sound is no music, unless the same app is chosen for both. */
+    var radio: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            follow(active)
+        }
+
+    /** The radio was started last, so what is heard from an unknown app is the radio. */
+    var isRadioHeard = false
+        set(value) {
+            if (field == value) return
+            field = value
+            publish()
+        }
+
+    /** A player that tells about itself has begun to play. */
+    var onStarted: () -> Unit = {}
+
+    /** Not only something that is heard. */
+    val isKnownToPlay: Boolean
+        get() = current()?.isPlaying == true
+
+    /** What is heard counts as music even if no player tells about it. */
+    val takesUnknown: Boolean
+        get() = chosen == null || !music.value.hasAccess
+
     private val onPlayback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = hear(configs)
     }
-    private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
 
     fun start() {
         chosen = choice.load()
         audio.registerAudioPlaybackCallback(onPlayback, main)
-        val hasAccess = MusicAccess.isGranted(context)
-        val found = if (hasAccess) sessionsOrNull() else null
+        val found = sessions.start()
         mutableMusic.update { it.copy(hasAccess = found != null) }
         hear(audio.activePlaybackConfigurations)
         follow(found.orEmpty())
@@ -79,7 +96,7 @@ internal class MusicRemote(
 
     fun stop() {
         audio.unregisterAudioPlaybackCallback(onPlayback)
-        sessions.removeOnActiveSessionsChangedListener(onSessions)
+        sessions.stop()
         letGo()
         follow(emptyList())
     }
@@ -97,46 +114,49 @@ internal class MusicRemote(
         woken = null
     }
 
-    /** Null: the access was taken away between the question and this. */
-    private fun sessionsOrNull(): List<MediaController>? = try {
-        val access = MusicAccess.component(context)
-        sessions.addOnActiveSessionsChangedListener(onSessions, access, main)
-        sessions.getActiveSessions(access)
-    } catch (_: SecurityException) {
-        null
-    }
-
-    /** Spoken directions have a usage of their own, and are not music. */
     private fun hear(configs: List<AudioPlaybackConfiguration>) {
-        isHeard = configs.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
+        isHeard = configs.isMusicHeard()
         publish()
     }
 
     private fun follow(controllers: List<MediaController>) {
         active = controllers
-        val wanted = controllers.filter { chosen == null || it.packageName == chosen } + listOfNotNull(woken)
+        val wanted = controllers.filter { it.packageName == chosen || chosen == null && it.packageName != radio } + listOfNotNull(woken)
         val known = players.associateBy { it.controller.sessionToken }
-        val next = wanted.distinctBy { it.sessionToken }.map { known[it.sessionToken] ?: Player(it) }
+        val next = wanted.distinctBy { it.sessionToken }.map { known[it.sessionToken] ?: open(it) }
         for (player in players - next.toSet()) player.close()
         players = next
         publish()
     }
 
+    /** Android only tells about the end of the sessions that it lists, and not about the one that was started here. */
+    private fun open(controller: MediaController) = Player(context, controller, ::publish) {
+        if (controller == woken) {
+            letGo()
+            follow(active)
+        }
+    }
+
     /** The one that plays, or else the one that Android calls the most important. */
     private fun current(): Player? = players.firstOrNull { it.isPlaying } ?: players.firstOrNull()
+
+    private var wasKnownToPlay = false
 
     private fun publish() {
         val player = current()
         mutableMusic.update {
             it.copy(
                 // With access, music from an app that was not chosen is none of its business.
-                playing = player?.isPlaying ?: (isHeard && (chosen == null || !it.hasAccess)),
+                playing = player?.isPlaying ?: (isHeard && !isRadioHeard && (chosen == null || !it.hasAccess)),
                 player = player?.name ?: chosen?.let(context::nameOfApp),
                 song = player?.song,
                 progress = player?.progress,
                 canSeek = it.hasAccess && player?.canSeek == true,
             )
         }
+        val starts = isKnownToPlay && !wasKnownToPlay
+        wasKnownToPlay = isKnownToPlay
+        if (starts) onStarted()
     }
 
     /** Pause or play. False: nothing plays, and no player has answered. */
@@ -148,6 +168,8 @@ internal class MusicRemote(
         }
         // A second tap would ask a player that is just starting once more.
         if (music.value.starting) return true
+        // The key would start the radio, and there is no other way to a player that nobody knows.
+        if (isRadioLastHeard()) return false
         mutableMusic.update { it.copy(starting = true) }
         try {
             val asleep = chosen?.takeIf { current() == null }
@@ -185,6 +207,9 @@ internal class MusicRemote(
 
     fun previous() = press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
+    /** Without a player of its own, a key goes to the app that was heard last, whichever that is. */
+    private fun isRadioLastHeard() = isRadioHeard && chosen == null && current() == null
+
     /** There is no key for this. Players take it from an app with notification access, so only then it is offered. */
     fun seekTo(positionMs: Long) {
         if (music.value.canSeek) current()?.let { seek(it.controller, positionMs) }
@@ -197,6 +222,7 @@ internal class MusicRemote(
      */
     private fun press(code: Int) {
         val player = current()?.controller
+        if (code != KeyEvent.KEYCODE_MEDIA_PAUSE && isRadioLastHeard()) return
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             val key = KeyEvent(action, code)
             if (player != null) {
@@ -206,77 +232,4 @@ internal class MusicRemote(
             }
         }
     }
-
-    /** Keeps the last answers, as each question to a player would copy its cover again. */
-    private inner class Player(val controller: MediaController) {
-        private var playback: PlaybackState? = controller.playbackState
-        var song: Song? = controller.metadata?.toSong()
-            private set
-
-        val name: String? = context.nameOfApp(controller.packageName)
-
-        val isPlaying: Boolean
-            get() = playback?.state in PLAYING
-
-        val progress: Progress?
-            get() = playback?.takeIf { it.position >= 0 && it.lastPositionUpdateTime > 0 }?.let {
-                Progress(it.position, if (isPlaying) it.playbackSpeed else 0f, it.lastPositionUpdateTime)
-            }
-
-        val canSeek: Boolean
-            get() = (playback?.actions ?: 0) and PlaybackState.ACTION_SEEK_TO != 0L
-
-        private val callback = object : MediaController.Callback() {
-            override fun onPlaybackStateChanged(state: PlaybackState?) {
-                playback = state
-                publish()
-            }
-
-            override fun onMetadataChanged(metadata: MediaMetadata?) {
-                song = metadata?.toSong()
-                publish()
-            }
-
-            /** Android only tells about the ones that it lists, and not about the one that was started here. */
-            override fun onSessionDestroyed() {
-                if (controller != woken) return
-                letGo()
-                follow(active)
-            }
-        }
-
-        init {
-            controller.registerCallback(callback, main)
-        }
-
-        fun close() = controller.unregisterCallback(callback)
-    }
-}
-
-private val PLAYING = setOf(
-    PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_FAST_FORWARDING,
-    PlaybackState.STATE_REWINDING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
-)
-
-private fun MediaMetadata.toSong(): Song? {
-    // The description knows which of the many titles a player means.
-    val title = description.title?.toString()?.trim().orEmpty().ifEmpty { return null }
-    val artist = getString(MediaMetadata.METADATA_KEY_ARTIST) ?: description.subtitle?.toString()
-    val cover = (getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: getBitmap(MediaMetadata.METADATA_KEY_ART) ?: description.iconBitmap)
-        ?.takeIf { it.width > 0 && it.height > 0 }
-    return Song(
-        title,
-        artist?.trim()?.ifEmpty { null },
-        cover?.asImageBitmap(),
-        cover?.seed(),
-        getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it > 0 },
-    )
-}
-
-private fun Bitmap.seed(): CoverSeed {
-    val readable = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
-    val size = CoverSeed.SAMPLE_SIZE
-    val pixels = IntArray(size * size)
-    readable.scale(size, size).getPixels(pixels, 0, size, 0, 0, size, size)
-    return CoverSeed.of(pixels)
 }

@@ -19,9 +19,9 @@ import androidx.compose.ui.unit.dp
 import app.btgpsdeck.core.Light
 import app.btgpsdeck.deck.R
 
-/** Home, and pause or play, above the map. There is no room for words, so a sign says that the map gets no position. */
+/** Home, and one button for what plays, above the map. There is no room for words, so a sign says that the map gets no position. */
 @Composable
-internal fun MapButtons(light: Light, hasPosition: Boolean, playing: Boolean, home: () -> Unit, toggleMusic: () -> Unit) {
+internal fun MapButtons(light: Light, hasPosition: Boolean, knob: Knob, home: () -> Unit, turnKnob: () -> Unit) {
     val palette = palette(light, if (hasPosition) Weather.CLEAR else Weather.FOG)
     Row(Modifier.clip(RoundedCornerShape(16.dp))) {
         if (hasPosition) {
@@ -29,8 +29,7 @@ internal fun MapButtons(light: Light, hasPosition: Boolean, playing: Boolean, ho
         } else {
             MapButton(stringResource(R.string.go_home_no_position), R.drawable.ic_warning, palette.onWarning, palette.warning, home)
         }
-        val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
-        MapButton(stringResource(if (playing) R.string.pause else R.string.play), icon, palette.onGround, palette.music, toggleMusic)
+        MapButton(stringResource(knob.text), knob.icon, palette.onGround, palette.music, turnKnob)
     }
 }
 

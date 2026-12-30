@@ -55,12 +55,13 @@ private val COVERS = listOf(
 
 internal val ADD_TILE = Color(0xFF17404A)
 internal val MUSIC_TILE = Color(0xFF5A2EA6)
+internal val RADIO_TILE = Color(0xFF7A2348)
 internal val APPS_TILE = Color(0xFF23508F)
 internal val SETUP_TILE = Color(0xFF2E4A52)
 internal val SETTINGS_TILE = Color(0xFF1B353D)
 
 /** Everything besides [Palette.covers] that goes through [Palette.block]. */
-internal val TILES = listOf(ADD_TILE, MUSIC_TILE, APPS_TILE, SETUP_TILE, SETTINGS_TILE)
+internal val TILES = listOf(ADD_TILE, MUSIC_TILE, RADIO_TILE, APPS_TILE, SETUP_TILE, SETTINGS_TILE)
 
 private val INK = Color(0xFF0A2A33)
 private val YELLOW = Color(0xFFFFD23F)

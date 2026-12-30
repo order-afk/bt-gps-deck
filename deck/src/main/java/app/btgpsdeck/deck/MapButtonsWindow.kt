@@ -23,8 +23,11 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import app.btgpsdeck.deck.music.MusicRemote
+import app.btgpsdeck.deck.music.Reach
+import app.btgpsdeck.deck.music.SoundRemote
+import app.btgpsdeck.deck.music.Source
 import app.btgpsdeck.deck.ui.MapButtons
+import app.btgpsdeck.deck.ui.knobOf
 import app.btgpsdeck.deck.ui.outlook
 import app.btgpsdeck.deck.ui.rememberNow
 import kotlinx.coroutines.CoroutineScope
@@ -46,10 +49,10 @@ private const val FROM_BOTTOM_DP = 16
  */
 internal class MapButtonsWindow(private val context: Context, private val scope: CoroutineScope) {
     private val windows = context.getSystemService(WindowManager::class.java)
-    private val remote = MusicRemote(context)
+    private val sound = SoundRemote(context, scope)
     private var view: ComposeView? = null
     private var owner: Owner? = null
-    private var startingMusic: Job? = null
+    private var starting: Job? = null
 
     fun show(wanted: Boolean) {
         if (wanted == (view != null)) return
@@ -84,12 +87,12 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
         }
         this.view = view
         this.owner = owner
-        remote.start()
+        sound.start()
     }
 
     private fun close() {
-        startingMusic?.cancel()
-        remote.stop()
+        starting?.cancel()
+        sound.stop()
         windows.removeViewImmediate(view)
         owner?.end()
         view = null
@@ -99,7 +102,10 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
     @Composable
     private fun Buttons() {
         val state by DeckLinkService.state.collectAsState()
-        val music by remote.music.collectAsState()
+        val music by sound.music.music.collectAsState()
+        val chosenRadio by sound.radio.radio.collectAsState()
+        val source by sound.source.collectAsState()
+        val radio = chosenRadio.takeIf { source == Source.RADIO }
         val now = rememberNow(state.lastFix)
         val screen = context.resources.displayMetrics
         // As large as on the deck: see DrivingScreen.
@@ -107,7 +113,8 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
         CompositionLocalProvider(LocalDensity provides Density(unit, fontScale = 1f)) {
             MapButtons(
                 now.sun.light, hasPosition = outlook(state, silent = false).fix != null,
-                playing = music.playing || music.starting, ::goHome, ::toggleMusic,
+                knob = radio?.let(::knobOf) ?: knobOf(music), ::goHome,
+                turnKnob = if (radio != null) ::toggleRadio else ::toggleMusic,
             )
         }
     }
@@ -118,11 +125,23 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
 
     /** Without an answer it only says so. Guidance may be running, so the map stays in front. */
     private fun toggleMusic() {
-        if (remote.music.value.starting) return
-        startingMusic = scope.launch {
-            if (!remote.toggle()) Toast.makeText(context, R.string.music_nothing_over_map, Toast.LENGTH_LONG).show()
-        }
+        if (sound.music.music.value.starting) return
+        starting = scope.launch { if (!sound.toggleMusic()) say(R.string.music_nothing_over_map) }
     }
+
+    /** An app that takes no keys is opened, as there is no other way to switch it off. The driver has tapped on that sign. */
+    private fun toggleRadio() {
+        val radio = sound.radio.radio.value
+        if (radio == null || radio.starting) return
+        if (radio.reach == Reach.OPEN) {
+            val page = sound.radio.chosen?.let(context.packageManager::getLaunchIntentForPackage)
+            if (page != null) context.startActivity(page) else say(R.string.cannot_open_app)
+            return
+        }
+        starting = scope.launch { if (!sound.toggleRadio()) say(R.string.radio_not_started_over_map) }
+    }
+
+    private fun say(text: Int) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
     /** What an activity is for its own views: Compose runs as long as this lives. */
     private class Owner : SavedStateRegistryOwner {

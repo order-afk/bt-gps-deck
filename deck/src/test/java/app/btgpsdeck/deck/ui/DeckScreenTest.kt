@@ -50,7 +50,10 @@ import app.btgpsdeck.deck.apps.AppsScreen
 import app.btgpsdeck.deck.apps.InstalledApp
 import app.btgpsdeck.deck.music.Music
 import app.btgpsdeck.deck.music.Progress
+import app.btgpsdeck.deck.music.Radio
+import app.btgpsdeck.deck.music.Reach
 import app.btgpsdeck.deck.music.Song
+import app.btgpsdeck.deck.music.Station
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,10 +90,22 @@ private val NOTHING = DeckActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 
 private fun deck(
     name: String, state: DeckState = LIVE, tablet: TabletState = COOL, places: List<Place> = PLACES, missing: Int = 0,
-    silent: Boolean = false, music: Music = SONG,
-) = Scene(name, mayCut = music.song?.title?.takeIf { it.length > 12 }) {
-    DeckScreen(outlook(state, silent), tablet, it, places, music, missing, NOTHING)
+    silent: Boolean = false, music: Music = SONG, radio: Radio? = null,
+) = Scene(name, mayCut = (if (radio != null) radio.title ?: radio.name else music.song?.title)?.takeIf { it.length > 12 }) {
+    DeckScreen(outlook(state, silent), tablet, it, places, music, missing, NOTHING, radio)
 }
+
+private val STATIONS = listOf(
+    "Kral FM", "TRT Nağme", "Radyo Eksen", "Power Türk", "NTV Radyo", "Süper FM", "Best FM", "Metro FM",
+    "İstanbul Üniversitesi Radyosu 93.6", "Açık Radyo", "Joy", "Alem FM", "Slow Türk",
+).map { Station(it, it) }
+private val KEYS_ONLY = Radio("FM Radyo", Reach.KEYS)
+private val OPEN_ONLY = Radio("FM Radyo", Reach.OPEN)
+private fun tuned(count: Int) =
+    Radio("Transistor", Reach.STATIONS, playing = true, title = "TRT Nağme", stations = STATIONS.take(count), station = "TRT Nağme")
+
+private fun radio(name: String, radio: Radio, state: DeckState = LIVE, mayScroll: Boolean = false, mayCut: String? = null) =
+    Scene("radio-$name", mayScroll, mayCut) { RadioScreen(radio, outlook(state, false), it.sun.light, NOTHING) }
 
 private val SONG = Music(
     playing = true, hasAccess = true, player = "Müzik çalar",
@@ -110,8 +125,9 @@ private fun picture(width: Int, height: Int, color: Long) = Bitmap.createBitmap(
 private fun music(name: String, music: Music, state: DeckState = LIVE, brightness: Float? = 0.8f, mayCut: String? = null) =
     Scene(name, mayCut = mayCut) { MusicScreen(music, Bars(0.6f, brightness, {}, {}), outlook(state, false), it.sun.light, NOTHING) }
 
-private fun everything(name: String, state: DeckState, places: List<Place>, missing: Set<SetupItem>, mayScroll: Boolean = false) =
-    Scene(name, mayScroll) { EverythingScreen(outlook(state, false), it.sun.light, places, missing, NOTHING) }
+private fun everything(
+    name: String, state: DeckState, places: List<Place>, missing: Set<SetupItem>, mayScroll: Boolean = false, hasRadio: Boolean = false,
+) = Scene(name, mayScroll) { EverythingScreen(outlook(state, false), it.sun.light, places, missing, hasRadio, NOTHING) }
 
 private val APPS = listOf("Ayarlar", "Dosyalar", "Müzik", "Organic Maps", "Ses Kaydedici ve Not Defteri", "Takvim", "Telefon Yöneticisi")
     .plus((1..12).map { "Uygulama $it" }).mapIndexed { index, name ->
@@ -120,13 +136,13 @@ private val APPS = listOf("Ayarlar", "Dosyalar", "Müzik", "Organic Maps", "Ses 
     }
 
 /** On a ground about as bright as the map, with the buttons of Organic Maps that are next to them on the T8. */
-private fun overMap(name: String, hasPosition: Boolean, playing: Boolean) = Scene(name) {
+private fun overMap(name: String, hasPosition: Boolean, knob: Knob) = Scene(name) {
     val light = it.sun.light
     DrivingScreen(if (light == Light.NIGHT) Color(0xFF1F2A30) else Color(0xFFE4E9E3)) {
         for ((x, y) in listOf(12 to 12, 12 to 156, 12 to 236)) {
             Box(Modifier.align(Alignment.BottomEnd).offset((-x).dp, (-y).dp).size(72.dp).background(Color.White, CircleShape))
         }
-        Box(Modifier.align(Alignment.BottomEnd).offset((-105).dp, (-24).dp)) { MapButtons(light, hasPosition, playing, {}, {}) }
+        Box(Modifier.align(Alignment.BottomEnd).offset((-105).dp, (-24).dp)) { MapButtons(light, hasPosition, knob, {}, {}) }
     }
 }
 
@@ -159,8 +175,22 @@ private val SCENES = listOf(
     everything("everything-late", LIVE.copy(signal = SignalState.WARNING), MANY.take(3), SOME_MISSING),
     everything("everything-lost", LOST.copy(sink = SinkResult.NOT_ALLOWED), emptyList(), setOf(SetupItem.MOCK_LOCATION_APP)),
     everything("everything-many", SEARCHING, MANY, emptySet(), mayScroll = true),
-    overMap("over-map", hasPosition = true, playing = true),
-    overMap("over-map-lost", hasPosition = false, playing = false),
+    everything("everything-radio", LIVE, PLACES, emptySet(), hasRadio = true),
+    everything("everything-radio-many", LIVE, MANY.take(3), emptySet(), mayScroll = true, hasRadio = true),
+    deck("radio-on", radio = tuned(2)),
+    deck("radio-unknown", radio = KEYS_ONLY),
+    deck("radio-open", LOST, radio = OPEN_ONLY),
+    radio("stations", tuned(13), mayScroll = true),
+    radio("few-stations", tuned(5).copy(refused = STATIONS[8], station = null, playing = false)),
+    radio("eight-stations", tuned(8).copy(refused = STATIONS[0], hasAccess = true), LOST),
+    radio("keys", KEYS_ONLY),
+    radio("keys-known", KEYS_ONLY.copy(playing = true, title = LONG), LIVE.copy(signal = SignalState.WARNING), mayCut = LONG),
+    radio("asking", KEYS_ONLY.copy(asking = true)),
+    radio("open", OPEN_ONLY, SEARCHING),
+    overMap("over-map", hasPosition = true, Knob.PAUSE),
+    overMap("over-map-lost", hasPosition = false, Knob.PLAY),
+    overMap("over-map-radio", hasPosition = true, Knob.EITHER),
+    overMap("over-map-radio-open", hasPosition = true, Knob.OPEN),
     Scene("apps", mayScroll = true) { AppsScreen(APPS, outlook(LIVE, false), it.sun.light, {}, {}) },
 )
 

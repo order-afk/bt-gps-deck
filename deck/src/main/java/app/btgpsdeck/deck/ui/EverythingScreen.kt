@@ -34,7 +34,7 @@ import app.btgpsdeck.deck.setup.nameOf
 /** Every place, and the ways to everything else. */
 @Composable
 internal fun EverythingScreen(
-    outlook: Outlook, light: Light, places: List<Place>, missing: Set<SetupItem>, actions: DeckActions,
+    outlook: Outlook, light: Light, places: List<Place>, missing: Set<SetupItem>, hasRadio: Boolean, actions: DeckActions,
 ) {
     // The weather is only in the side column. The colors in here are the ones by which the places are known.
     val palette = palette(light)
@@ -44,7 +44,7 @@ internal fun EverythingScreen(
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                 val tiles = places.map<Place, @Composable (Modifier) -> Unit> { place ->
                     { PlaceBlock(place.name, palette.covers[place.color], palette.onGround, it) { actions.openPlace(place) } }
-                } + listOf(
+                } + listOfNotNull<@Composable (Modifier) -> Unit>(
                     {
                         // The way to remove one is there too, once there is something to remove.
                         val text = if (places.isEmpty()) R.string.add_place else R.string.edit_places
@@ -52,6 +52,9 @@ internal fun EverythingScreen(
                     },
                     {
                         Tile(stringResource(R.string.music), R.drawable.ic_music, palette.block(MUSIC_TILE), palette, it, actions.music)
+                    },
+                    if (!hasRadio) null else { it ->
+                        Tile(stringResource(R.string.radio), R.drawable.ic_radio, palette.block(RADIO_TILE), palette, it, actions.radio.show)
                     },
                     {
                         Tile(stringResource(R.string.apps), R.drawable.ic_grid, palette.block(APPS_TILE), palette, it, actions.apps)

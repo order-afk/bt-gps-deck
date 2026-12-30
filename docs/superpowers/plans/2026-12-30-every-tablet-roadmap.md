@@ -33,6 +33,8 @@ is the order of work, with a model and an effort for each phase. A phase gets it
 | 5 | Car test by Emir (sections 6 to 10 of the checklist), and fixes for what it finds | Opus 5.6 | high |
 | 6 | Newer Android and Google tablets | Opus 5.6 | high |
 | 7 | Screens and buttons on other sizes | Opus 5.6 | medium |
+| Radio 1 | A radio app of the driver's choice, next to the music | Opus 5.6 | not set |
+| Radio 2 | Not described yet, see below | not set | not set |
 | 8 | Setup by brand, and English | Sonnet 5.6 | medium |
 | 9 | Icon, README, signed release | Opus 5.6 | medium |
 | 10 | Review by a fresh session, trial on a second tablet | Opus 5.6 | high |
@@ -90,6 +92,29 @@ an emulator:
 - The two buttons keep clear of everything that Organic Maps has on its map, on every size. On large tablets they moved 8 dp to
   the left. They do lie over the right end of its menu and its choice of layers while one of those is open, on the T8 too. The
   numbers are in the [design](../specs/2026-12-30-horizon-design.md), "As built for other sizes".
+
+### Radio 1: a radio app next to the music
+
+Every car has a radio, so the deck gets a "Radyo" next to "Müzik". Android gives the FM tuner to system apps only. Real FM is
+therefore possible only through the FM app of the tablet's maker, and that one has to be selectable even if it can only be opened.
+
+- "Radyo uygulamasını seç" in the setup works like the choice of the music app. The two choices are independent.
+- The radio screen offers what the chosen app allows, and never more: its stations as large tiles if it lets us browse them,
+  or else play, pause, next and previous by media keys, or else one button that opens it. It never says "playing" when that
+  cannot be known, as a tuner in hardware may be invisible to Android.
+- Music and radio share one place. The card on the home screen and the buttons over the map follow the source that was started
+  last. Without a chosen radio app everything stays as it is.
+
+**Done on 2026-12-30**, on the JVM only and with no real radio app. What came out of it:
+
+- **Transistor lets an unknown app see its stations and start one** (4.3.11, read in its source). Apps that keep the defaults of
+  Media3 show the list but drop the start without notification access. The screen says so.
+- Which FM app the T8 has, and what it allows, is open. The checklist asks for it.
+- The rest is in the [design](../specs/2026-12-30-horizon-design.md), "As built: the radio".
+
+### Radio 2
+
+Emir named this phase on 2026-12-30 and has not said yet what is in it. It needs his description before somebody starts it.
 
 ### Phase 8: setup by brand, and English
 

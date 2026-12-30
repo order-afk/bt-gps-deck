@@ -217,6 +217,52 @@ there is access and the player says that it allows it.
 - The line `tablet:` of the log now ends with `over other apps: true` or `false`. If EMUI takes the permission back, it is seen
   there.
 
+## As built: the radio
+
+"Radio 1" of the [roadmap](../plans/2026-12-30-every-tablet-roadmap.md), on 2026-12-30. Tested on the JVM only. All of it is
+**[call]** unless the roadmap says it.
+
+**What Transistor does.** Read in the source of 4.3.11, as F-Droid publishes it, and in Media3 1.11.0:
+
+- Transistor lets every app browse its stations, and lets unknown apps play, pause, skip and start a station without
+  notification access (`onConnectAsync` in `BasePlayerService.kt`). Version 4.1.1 still gave unknown apps an empty list.
+- An app that keeps the defaults of Media3 also lets everybody browse. It drops the start of a station from an app without
+  notification access, without an error. There is no way to ask beforehand whether it will.
+- So the deck tries, and waits up to 8 s. If the station does not play, the screen says so. Without access it names the access
+  as the likely reason. With access it says to wait 5 minutes if the access is new, because Media3 remembers the old answer that
+  long. Play, pause, next and previous go on working, as they are keys.
+
+**The three levels**
+
+- Stations are covers like the places, with the letter and six colors. They come from the first list of the app and one level of
+  folders in it, at most 100. What plays looks like the play button. There are no logos, as they would often need the internet.
+- Without stations: play, pause, next and previous, and below the name what the app says that it plays.
+- An app that takes no keys has one button that opens it.
+- "Uygulamayı aç" is on the first two as well.
+
+**What cannot be known is not shown.** An app without a media session does not tell whether it plays. Then the radio screen has
+both "Çal" and "Duraklat", and says that the app does not tell. The card and the button over the map have a sign for both. They
+send the opposite of the last command, so after a pause in the app itself the first tap may do nothing.
+
+**One place for both**
+
+- The place goes to the radio when it says that it plays, when a command to it worked, or when an app that says nothing was
+  asked to play or was opened from the deck. It goes back when music starts.
+- Without notification access Android only says that something is heard. The deck then connects to the radio app, if that lets
+  it, and asks whether it plays. If it does not, the connection ends at once. If the app does not answer, sound that begins
+  within 8 s after a command to the radio is taken for the radio, and any other for music.
+- "Otomatik" for music leaves the radio app out. Without access, and with the radio heard last, "Çal" on the music screen opens
+  the list of apps: the key would start the radio.
+- With an app that can only be opened, the button over the map opens it, although that hides the map. There is no other way to
+  switch it off.
+- The deck does not pause the one when it starts the other. The apps do that themselves, as with any two players. Whether the
+  tuner of a tablet does so has to be tried.
+
+**Keys to an app without a session** go to its receiver while nothing is heard, and otherwise the way of Android to the app that
+is heard. The receiver of Media3 takes nothing but play.
+
+"Tümü" has one more button when a radio app is chosen, so it scrolls from three places on.
+
 ## As built for other sizes
 
 Phase 7 of the [roadmap](../plans/2026-12-30-every-tablet-roadmap.md). All of it is **[call]**.

@@ -96,21 +96,27 @@ internal fun MusicBlock(music: Music, palette: Palette, modifier: Modifier, acti
             lineOf(music)?.let { Label(it, palette.soft, 28.sp, maxLines = 1) }
         }
         Row(Modifier.padding(start = 28.dp, bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            RoundButton(toggleText(music), toggleIcon(music), palette.music, palette.play, actions.toggleMusic)
+            RoundButton(stringResource(knobOf(music).text), knobOf(music).icon, palette.music, palette.play, actions.toggleMusic)
             RoundButton(stringResource(R.string.next_song), R.drawable.ic_next, palette.onGround, Color.Transparent, actions.nextSong)
         }
     }
 }
 
+/** What the one large button does next. */
+internal enum class Knob(val text: Int, val icon: Int) {
+    PLAY(R.string.play, R.drawable.ic_play),
+    PAUSE(R.string.pause, R.drawable.ic_pause),
+
+    /** Nobody can tell whether it plays, so the button does not say so either. */
+    EITHER(R.string.play_or_pause, R.drawable.ic_play_pause),
+    OPEN(R.string.open_app, R.drawable.ic_open),
+}
+
 /** Already the other one while the player starts, so that the tap is seen. */
-private fun toggleIcon(music: Music) = if (music.playing || music.starting) R.drawable.ic_pause else R.drawable.ic_play
+internal fun knobOf(music: Music) = if (music.playing || music.starting) Knob.PAUSE else Knob.PLAY
 
 @Composable
-private fun toggleText(music: Music) =
-    stringResource(if (music.playing || music.starting) R.string.pause else R.string.play)
-
-@Composable
-private fun RoundButton(name: String, icon: Int, ink: Color, ground: Color, onClick: () -> Unit) {
+internal fun RoundButton(name: String, icon: Int, ink: Color, ground: Color, onClick: () -> Unit) {
     Box(
         Modifier.size(120.dp).clip(CircleShape).background(ground).clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = name },
@@ -343,13 +349,13 @@ private fun Buttons(music: Music, colors: MusicColors, outlook: Outlook, light: 
             Big(stringResource(R.string.go_home), R.drawable.ic_horizon, palette.onGo, palette.go, 240f, onClick = actions.home)
         }
         Big(stringResource(R.string.previous_song), R.drawable.ic_previous, ink, side, 260f, onClick = actions.previousSong)
-        Big(toggleText(music), toggleIcon(music), Color(colors.onPlay), Color(colors.play), 520f, 104.dp, actions.toggleMusic)
+        Big(stringResource(knobOf(music).text), knobOf(music).icon, Color(colors.onPlay), Color(colors.play), 520f, 104.dp, actions.toggleMusic)
         Big(stringResource(R.string.next_song), R.drawable.ic_next, ink, side, 260f, onClick = actions.nextSong)
     }
 }
 
 @Composable
-private fun RowScope.Big(
+internal fun RowScope.Big(
     text: String, icon: Int, ink: Color, ground: Color, width: Float, size: Dp = 84.dp, onClick: () -> Unit,
 ) {
     Column(
