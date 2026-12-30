@@ -21,14 +21,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +64,7 @@ import app.btgpsdeck.core.cover.MusicColors
 import app.btgpsdeck.core.cover.musicColors
 import app.btgpsdeck.deck.R
 import app.btgpsdeck.deck.music.Music
+import app.btgpsdeck.deck.music.Progress
 import app.btgpsdeck.deck.music.Song
 import kotlinx.coroutines.delay
 
@@ -129,7 +132,7 @@ internal fun MusicScreen(music: Music, bars: Bars, outlook: Outlook, light: Ligh
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().weight(1f).padding(start = 48.dp, top = 44.dp, end = 34.dp)) {
                 Picture(music.song, colors, light)
-                Playing(music, colors, Modifier.weight(1f).padding(start = 48.dp, end = 20.dp))
+                Playing(music, colors, Modifier.weight(1f).padding(start = 48.dp, end = 20.dp), actions.seekSong)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (bars.brightness != null) {
                         LevelBar(R.string.brightness, R.drawable.ic_brightness, bars.brightness, colors, bars.changeBrightness)
@@ -184,7 +187,7 @@ private fun Picture(song: Song?, colors: MusicColors, light: Light) {
 private val TITLE_SIZES = listOf(104, 92, 80, 68, 60, 52, 44)
 
 @Composable
-private fun Playing(music: Music, colors: MusicColors, modifier: Modifier) {
+private fun Playing(music: Music, colors: MusicColors, modifier: Modifier, seek: (Long) -> Unit) {
     val title = titleOf(music)
     val ink = Color(colors.onFlood)
     val soft = Color(colors.soft)
@@ -198,23 +201,82 @@ private fun Playing(music: Music, colors: MusicColors, modifier: Modifier) {
         if (line != null) Label(line, soft, 40.sp, Modifier.padding(top = 10.dp), FontWeight.Bold, maxLines = 1)
         val duration = music.song?.durationMs
         val progress = music.progress
-        if (duration != null && progress != null) {
-            val now by produceState(SystemClock.elapsedRealtime(), progress, music.playing) {
-                value = SystemClock.elapsedRealtime()
-                while (music.playing) {
-                    delay(1000)
-                    value = SystemClock.elapsedRealtime()
-                }
-            }
-            val position = progress.at(now).coerceIn(0, duration)
-            Box(
-                Modifier.padding(top = 22.dp, bottom = 10.dp).widthIn(max = 520.dp).fillMaxWidth().height(14.dp).drawBehind {
-                    drawRect(Color(colors.track))
-                    drawRect(Color(colors.bar), size = Size(size.width * position / duration, size.height))
-                },
-            )
-            Label("${timeText(position)} / ${timeText(duration)}", soft, 32.sp, weight = FontWeight.Bold)
+        if (duration != null && progress != null) SongBar(music, duration, progress, colors, seek)
+    }
+}
+
+/** A player that does not answer to a move gets this long, then the bar tells again where the song is. */
+private const val MOVE_WITHIN_MS = 2000L
+
+/** The finger may be anywhere on the bar or its time. The song moves when it is lifted, not on the way there. */
+@Composable
+private fun SongBar(music: Music, duration: Long, progress: Progress, colors: MusicColors, seek: (Long) -> Unit) {
+    val now by produceState(SystemClock.elapsedRealtime(), progress, music.playing) {
+        value = SystemClock.elapsedRealtime()
+        while (music.playing) {
+            delay(1000)
+            value = SystemClock.elapsedRealtime()
         }
+    }
+    // The next song, or a player that no longer allows it, ends a touch without moving anything.
+    val song = listOf(music.player, music.song?.title, music.song?.artist, duration, music.canSeek)
+    var wanted by remember(song) { mutableStateOf<Long?>(null) }
+    var movedFrom by remember(song) { mutableStateOf<Progress?>(null) }
+    val latest by rememberUpdatedState(progress)
+    val move by rememberUpdatedState { to: Long ->
+        wanted = to
+        movedFrom = latest
+        seek(to)
+    }
+    LaunchedEffect(movedFrom) {
+        if (movedFrom == null) return@LaunchedEffect
+        delay(MOVE_WITHIN_MS)
+        wanted = null
+        movedFrom = null
+    }
+    // Until the player tells its new place, so that the bar does not jump back.
+    val position = wanted.takeIf { movedFrom == null || movedFrom == progress } ?: progress.at(now).coerceIn(0, duration)
+    val name = stringResource(R.string.song_position)
+    val touch = if (!music.canSeek) Modifier else Modifier
+        .semantics {
+            contentDescription = name
+            progressBarRangeInfo = ProgressBarRangeInfo(position.toFloat(), 0f..duration.toFloat())
+            setProgress {
+                move(it.toLong().coerceIn(0, duration))
+                true
+            }
+        }
+        .pointerInput(song) {
+            fun placeAt(x: Float) = (duration * (x / size.width).coerceIn(0f, 1f).toDouble()).toLong()
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                movedFrom = null
+                var to = placeAt(down.position.x)
+                wanted = to
+                val lifted = drag(down.id) {
+                    it.consume()
+                    to = placeAt(it.position.x)
+                    wanted = to
+                }
+                if (lifted) move(to) else wanted = null
+            }
+        }
+    Column(touch.fillMaxWidth().height(120.dp), verticalArrangement = Arrangement.Bottom) {
+        Spacer(
+            Modifier.fillMaxWidth().height(44.dp).drawBehind {
+                val bar = Size(size.width, 16.dp.toPx())
+                val top = (size.height - bar.height) / 2
+                val x = size.width * position / duration
+                drawRect(Color(colors.track), Offset(0f, top), bar)
+                drawRect(Color(colors.bar), Offset(0f, top), bar.copy(width = x))
+                if (music.canSeek) {
+                    val grip = Size(16.dp.toPx(), size.height)
+                    drawRect(Color(colors.bar), Offset((x - grip.width / 2).coerceIn(0f, size.width - grip.width), 0f), grip)
+                }
+            },
+        )
+        Label("${timeText(position)} / ${timeText(duration)}", Color(colors.soft), 32.sp, weight = FontWeight.Bold)
     }
 }
 

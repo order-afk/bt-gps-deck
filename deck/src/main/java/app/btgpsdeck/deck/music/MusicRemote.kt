@@ -41,6 +41,7 @@ private const val PAUSE_WITHIN_MS = 2000L
 internal class MusicRemote(
     private val context: Context,
     private val waker: PlayerWaker = AndroidPlayerWaker(context),
+    private val seek: (MediaController, Long) -> Unit = { player, positionMs -> player.transportControls.seekTo(positionMs) },
     private val send: (MediaController, KeyEvent) -> Unit = { player, key -> player.dispatchMediaButtonEvent(key) },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -133,6 +134,7 @@ internal class MusicRemote(
                 player = player?.name ?: chosen?.let(context::nameOfApp),
                 song = player?.song,
                 progress = player?.progress,
+                canSeek = it.hasAccess && player?.canSeek == true,
             )
         }
     }
@@ -183,6 +185,11 @@ internal class MusicRemote(
 
     fun previous() = press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
+    /** There is no key for this. Players take it from an app with notification access, so only then it is offered. */
+    fun seekTo(positionMs: Long) {
+        if (music.value.canSeek) current()?.let { seek(it.controller, positionMs) }
+    }
+
     /**
      * Always as a key, and never with `transportControls` or the one key for play and pause. Players that are built with
      * Media3 silently drop those two from an app without notification access, and remember that for minutes after it got
@@ -215,6 +222,9 @@ internal class MusicRemote(
             get() = playback?.takeIf { it.position >= 0 && it.lastPositionUpdateTime > 0 }?.let {
                 Progress(it.position, if (isPlaying) it.playbackSpeed else 0f, it.lastPositionUpdateTime)
             }
+
+        val canSeek: Boolean
+            get() = (playback?.actions ?: 0) and PlaybackState.ACTION_SEEK_TO != 0L
 
         private val callback = object : MediaController.Callback() {
             override fun onPlaybackStateChanged(state: PlaybackState?) {

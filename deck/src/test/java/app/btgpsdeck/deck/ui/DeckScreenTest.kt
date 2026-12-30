@@ -28,7 +28,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
@@ -80,7 +83,7 @@ private class Scene(
     val name: String, val mayScroll: Boolean = false, val mayCut: String? = null, val screen: @Composable (Now) -> Unit,
 )
 
-private val NOTHING = DeckActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+private val NOTHING = DeckActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
 private fun deck(
     name: String, state: DeckState = LIVE, tablet: TabletState = COOL, places: List<Place> = PLACES, missing: Int = 0,
@@ -92,7 +95,7 @@ private fun deck(
 private val SONG = Music(
     playing = true, hasAccess = true, player = "Müzik çalar",
     song = Song("Şarkı adı", "Sanatçı", cover = null, seed = null, durationMs = 210_000),
-    progress = Progress(72_000, 0f, 0),
+    progress = Progress(72_000, 0f, 0), canSeek = true,
 )
 private const val LONG = "Bir şarkının çok uzun, neredeyse bitmeyen ve ekrana zor sığan adı (canlı kayıt, 2004)"
 
@@ -271,6 +274,46 @@ class DeckScreenTest {
             compose.onNodeWithText("--").assertDoesNotExist()
             compose.onNodeWithText("km/sa").assertDoesNotExist()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w853dp-h533dp-land-hdpi")
+    fun `finger on the bar moves the song when it is lifted, and the bar waits for the player`() {
+        val moves = mutableListOf<Long>()
+        val actions = DeckActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { moves += it })
+        var song by mutableStateOf(SONG.copy(playing = false))
+        show()
+        compose.runOnUiThread {
+            scene = Scene("move") { MusicScreen(song, Bars(0.6f, 0.8f, {}, {}), outlook(LIVE, false), it.sun.light, actions) }
+        }
+        val bar = compose.onNodeWithContentDescription("Şarkının yeri")
+        fun shows(time: String) = compose.onNodeWithText("$time / 3.30").assertExists()
+        shows("1.12")
+        bar.performTouchInput { down(center) }
+        shows("1.45")
+        bar.performTouchInput { moveTo(centerRight.copy(x = right + 50)) }
+        shows("3.30")
+        assertTrue("the finger is still down", moves.isEmpty())
+        bar.performTouchInput { moveTo(center); up() }
+        assertEquals(105_000.0, moves.single().toDouble(), 500.0)
+        shows("1.45")
+        compose.runOnUiThread { song = song.copy(progress = Progress(107_000, 0f, 1)) }
+        shows("1.47")
+
+        bar.performTouchInput { down(centerLeft) }
+        shows("0.00")
+        compose.runOnUiThread { song = song.copy(song = song.song!!.copy(title = "Sonraki")) }
+        bar.performTouchInput { up() }
+        assertEquals("not in the next song", 1, moves.size)
+        shows("1.47")
+
+        bar.performTouchInput { click(centerLeft) }
+        shows("0.00")
+        compose.mainClock.advanceTimeBy(2500)
+        shows("1.47") // The player did not do it.
+
+        compose.runOnUiThread { song = song.copy(canSeek = false) }
+        bar.assertDoesNotExist()
     }
 
     @Test

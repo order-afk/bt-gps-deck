@@ -103,6 +103,11 @@ Wait for "Canlı" before each of them.
       sleep. With the map in front, "Harita artık konum almıyor" stays as a message.
 - [ ] Plug it in with the deck in front: it connects without a tap.
 
+### Moving within a song
+
+- [ ] On the music screen the bar of the song has a grip. Tap or drag it, in Fossify and in one other app: the song goes on from
+      there after the finger is lifted. A live stream has no grip.
+
 ### Buttons over the map (optional)
 
 - [x] "Tümü" > "Kurulum" > "Düğmelere izin ver" opens the page where BT GPS Tablet may be shown over other apps. Allow it, go
