@@ -65,7 +65,7 @@ internal class MusicRemote(context: Context) {
     suspend fun toggle(): Boolean           // false: nothing answered within 4 s
     fun next(); fun previous()
 }
-internal class Levels(context: Context) { val volume: Float; val brightness: Float?; fun setVolume(level: Float); fun setBrightness(level: Float) }
+internal class Levels(context: Context) { val volume: Float; val brightness: Float?; fun changeVolume(level: Float); fun changeBrightness(level: Float) }
 ```
 
 - [ ] Without access: playing follows Android's list of active players, and the buttons send media keys.

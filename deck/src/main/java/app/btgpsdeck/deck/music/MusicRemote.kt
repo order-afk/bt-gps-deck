@@ -1,0 +1,200 @@
+package app.btgpsdeck.deck.music
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
+import app.btgpsdeck.core.cover.CoverSeed
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** A player that has to be started first needs a few seconds on this tablet. */
+private const val ANSWER_WITHIN_MS = 4000L
+
+/**
+ * Commands whatever plays on the tablet, and plays nothing itself. With [MusicAccess] it knows the players and what they
+ * play. Without it, its commands are the keys of a headset, which Android sends to the player that was heard last.
+ *
+ * Only for the main thread. It listens between [start] and [stop], which is while the deck can be seen.
+ */
+internal class MusicRemote(private val context: Context) {
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val sessions = context.getSystemService(MediaSessionManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+    private val mutableMusic = MutableStateFlow(Music())
+    val music: StateFlow<Music> = mutableMusic.asStateFlow()
+
+    private var players = emptyList<Player>()
+    private var isHeard = false
+
+    private val onPlayback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = hear(configs)
+    }
+    private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
+
+    fun start() {
+        audio.registerAudioPlaybackCallback(onPlayback, main)
+        val hasAccess = MusicAccess.isGranted(context)
+        val found = if (hasAccess) sessionsOrNull() else null
+        mutableMusic.update { it.copy(hasAccess = found != null) }
+        hear(audio.activePlaybackConfigurations)
+        follow(found.orEmpty())
+    }
+
+    fun stop() {
+        audio.unregisterAudioPlaybackCallback(onPlayback)
+        sessions.removeOnActiveSessionsChangedListener(onSessions)
+        follow(emptyList())
+    }
+
+    /** Null: the access was taken away between the question and this. */
+    private fun sessionsOrNull(): List<MediaController>? = try {
+        val access = MusicAccess.component(context)
+        sessions.addOnActiveSessionsChangedListener(onSessions, access, main)
+        sessions.getActiveSessions(access)
+    } catch (_: SecurityException) {
+        null
+    }
+
+    /** Spoken directions have a usage of their own, and are not music. */
+    private fun hear(configs: List<AudioPlaybackConfiguration>) {
+        isHeard = configs.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
+        publish()
+    }
+
+    private fun follow(controllers: List<MediaController>) {
+        val known = players.associateBy { it.controller.sessionToken }
+        val next = controllers.map { known[it.sessionToken] ?: Player(it) }
+        for (player in players - next.toSet()) player.close()
+        players = next
+        publish()
+    }
+
+    /** The one that plays, or else the one that Android calls the most important. */
+    private fun current(): Player? = players.firstOrNull { it.isPlaying } ?: players.firstOrNull()
+
+    private fun publish() {
+        val player = current()
+        mutableMusic.update {
+            it.copy(
+                playing = player?.isPlaying ?: isHeard,
+                player = player?.name,
+                song = player?.song,
+                progress = player?.progress,
+            )
+        }
+    }
+
+    /** Pause or play. False: nothing plays, and no player has answered. */
+    suspend fun toggle(): Boolean {
+        val controls = current()?.controller?.transportControls
+        if (music.value.playing) {
+            controls?.pause() ?: press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            return true
+        }
+        // A second tap would pause what the first one is just starting.
+        if (music.value.starting) return true
+        mutableMusic.update { it.copy(starting = true) }
+        try {
+            controls?.play() ?: press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            return withTimeoutOrNull(ANSWER_WITHIN_MS) { music.first { it.playing } } != null
+        } finally {
+            mutableMusic.update { it.copy(starting = false) }
+        }
+    }
+
+    fun next() {
+        current()?.controller?.transportControls?.skipToNext() ?: press(KeyEvent.KEYCODE_MEDIA_NEXT)
+    }
+
+    fun previous() {
+        current()?.controller?.transportControls?.skipToPrevious() ?: press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    }
+
+    private fun press(key: Int) {
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) audio.dispatchMediaKeyEvent(KeyEvent(action, key))
+    }
+
+    /** Keeps the last answers, as each question to a player would copy its cover again. */
+    private inner class Player(val controller: MediaController) {
+        private var playback: PlaybackState? = controller.playbackState
+        var song: Song? = controller.metadata?.toSong()
+            private set
+
+        val name: String? = try {
+            val packages = context.packageManager
+            packages.getApplicationLabel(packages.getApplicationInfo(controller.packageName, 0)).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+
+        val isPlaying: Boolean
+            get() = playback?.state in PLAYING
+
+        val progress: Progress?
+            get() = playback?.takeIf { it.position >= 0 }?.let {
+                Progress(it.position, if (isPlaying) it.playbackSpeed else 0f, it.lastPositionUpdateTime)
+            }
+
+        private val callback = object : MediaController.Callback() {
+            override fun onPlaybackStateChanged(state: PlaybackState?) {
+                playback = state
+                publish()
+            }
+
+            override fun onMetadataChanged(metadata: MediaMetadata?) {
+                song = metadata?.toSong()
+                publish()
+            }
+        }
+
+        init {
+            controller.registerCallback(callback, main)
+        }
+
+        fun close() = controller.unregisterCallback(callback)
+    }
+}
+
+private val PLAYING = setOf(
+    PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_FAST_FORWARDING,
+    PlaybackState.STATE_REWINDING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+)
+
+private fun MediaMetadata.toSong(): Song? {
+    // The description knows which of the many titles a player means.
+    val title = description.title?.toString()?.trim().orEmpty().ifEmpty { return null }
+    val artist = getString(MediaMetadata.METADATA_KEY_ARTIST) ?: description.subtitle?.toString()
+    val cover = (getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: getBitmap(MediaMetadata.METADATA_KEY_ART) ?: description.iconBitmap)
+        ?.takeIf { it.width > 0 && it.height > 0 }
+    return Song(
+        title,
+        artist?.trim()?.ifEmpty { null },
+        cover?.asImageBitmap(),
+        cover?.seed(),
+        getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it > 0 },
+    )
+}
+
+private fun Bitmap.seed(): CoverSeed {
+    val readable = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+    val size = CoverSeed.SAMPLE_SIZE
+    val pixels = IntArray(size * size)
+    readable.scale(size, size).getPixels(pixels, 0, size, 0, 0, size, size)
+    return CoverSeed.of(pixels)
+}
