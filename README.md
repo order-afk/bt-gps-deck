@@ -12,6 +12,7 @@ the tablet hands it to [Organic Maps](https://organicmaps.app). Neither app can 
 - Design: [`docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md`](docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md)
 - Look and layout of the deck: [`docs/superpowers/specs/2026-12-30-horizon-design.md`](docs/superpowers/specs/2026-12-30-horizon-design.md)
 - Plan and progress: [`docs/superpowers/plans/2026-12-26-bt-gps-deck.md`](docs/superpowers/plans/2026-12-26-bt-gps-deck.md)
+- What comes next: [`docs/superpowers/plans/2026-12-30-every-tablet-roadmap.md`](docs/superpowers/plans/2026-12-30-every-tablet-roadmap.md)
 - What still has to be tried on the real devices: [`docs/DEVICE_CHECKLIST.md`](docs/DEVICE_CHECKLIST.md)
 
 ## Install
