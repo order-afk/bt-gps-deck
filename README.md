@@ -30,7 +30,7 @@ These apps bring the two together, and add a home screen with buttons large enou
 bottom right belong to the deck.*
 
 **Where the pictures come from:** none is a photo of a real tablet. The screens are drawn by the app's own code on a computer,
-and the map is from an Android 10 emulator that plays a made-up drive. The places, songs, artists, stations and covers are
+and the map is from an Android 10 emulator that plays a made-up drive through the real Istanbul. On the screens, the places, songs, artists, stations and covers are
 invented. [How to make them again](docs/pictures/README.md).
 
 ## The three apps

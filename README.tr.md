@@ -29,7 +29,7 @@ GPS var. Bu uygulamalar ikisini birleştirir ve arabada kolayca basılacak büy�
 düğme bu uygulamanın.*
 
 **Resimler nereden geliyor?** Hiçbiri gerçek bir tabletin fotoğrafı değil. Ekranları uygulamanın kendi kodu bir bilgisayarda çizdi. Harita,
-uydurma bir yolculuğu oynatan Android 10 emülatöründen alındı. Yerler, şarkılar, sanatçılar, istasyonlar ve kapaklar uydurma.
+gerçek İstanbul haritasında uydurma bir yolculuğu oynatan Android 10 emülatöründen alındı. Ekranlardaki yerler, şarkılar, sanatçılar, istasyonlar ve kapaklar uydurma.
 [Resimler nasıl yeniden yapılır](docs/pictures/README.md) (İngilizce).
 
 ## Üç uygulama
