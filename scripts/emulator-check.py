@@ -214,7 +214,7 @@ def write_fake_stations(port):
     )
     shell(f"am force-stop {RADIO}")
     subprocess.run(
-        ["adb", "shell", "run-as", RADIO, "sh", "-c", "mkdir -p shared_prefs && cat > shared_prefs/stations.xml"],
+        ["adb", "shell", f"run-as {RADIO} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/stations.xml'"],
         input=prefs.encode(),
         timeout=30,
         check=True,
@@ -232,7 +232,7 @@ def radio_has_focus():
     return False
 
 
-def check_radio(radio_apk):
+def check_radio(radio_apk, folder):
     """Checks :deck and :radio together without notification access, against a local fake MP3 stream."""
     install(radio_apk)
     # Tap the Home button over the map to return to the deck.
@@ -256,6 +256,7 @@ def check_radio(radio_apk):
         wait_for("radio requested Fake One stream", 30, lambda: server.count("/one") >= 1)
         wait_for("deck shows Pause for Fake One", 45, lambda: find(text="^Pause$"))
         wait_for("radio holds audio focus", 30, radio_has_focus)
+        (folder / "radio_audio.txt").write_bytes(adb("shell", "dumpsys audio"))
         with server.lock:
             agent = next((ua for path, ua in server.requests if path == "/one"), "")
         if "BtGpsRadio/" not in agent:
@@ -355,7 +356,7 @@ def check(deck_apk, maps_apk, folder, radio_apk=None):
     picture(folder / "map.png")
 
     if radio_apk:
-        check_radio(radio_apk)
+        check_radio(radio_apk, folder)
 
 
 def main():
