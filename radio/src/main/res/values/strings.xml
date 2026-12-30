@@ -1,34 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BT GPS Radyo</string>
+    <string name="app_name">BT GPS Radio</string>
 
-    <string name="favorites">İstasyonların</string>
-    <string name="favorites_help">Tablette bu sırayla çıkarlar. Dinlemek için adına dokun. Buradaki değişiklikleri yola çıkmadan yap.</string>
-    <string name="favorites_empty">Hiç istasyon yok. Yandan ara ve ekle.</string>
-    <string name="up">%s: yukarı</string>
-    <string name="down">%s: aşağı</string>
-    <string name="remove">%s: sil</string>
-    <string name="add">%s: ekle</string>
-    <string name="is_added">%s: ekli</string>
-    <string name="add_full">En çok 100 istasyon olabilir. Önce birini sil.</string>
+    <string name="favorites">Your stations</string>
+    <string name="favorites_help">The tablet shows them in this order. Tap a name to listen. Make changes here before you set off.</string>
+    <string name="favorites_empty">No stations. Search on the side and add some.</string>
+    <string name="up">%s: up</string>
+    <string name="down">%s: down</string>
+    <string name="remove">%s: remove</string>
+    <string name="add">%s: add</string>
+    <string name="is_added">%s: added</string>
+    <string name="add_full">There can be 100 stations at most. Remove one first.</string>
 
-    <string name="bitrate">%1$d kbit/s, saatte yaklaşık %2$d MB</string>
-    <string name="bitrate_unknown">Veri kullanımı bilinmiyor</string>
+    <string name="bitrate">%1$d kbit/s, about %2$d MB an hour</string>
+    <string name="bitrate_unknown">Data use unknown</string>
 
-    <string name="off">Radyo kapalı</string>
-    <string name="on">Çalıyor: %s</string>
-    <string name="connecting">Bağlanıyor: %s</string>
-    <string name="no_network">İnternet yok. Gelince kendiliğinden devam eder.</string>
-    <string name="station_silent">%s cevap vermiyor. Yeniden deneniyor.</string>
-    <string name="play">Çal</string>
-    <string name="pause">Duraklat</string>
+    <string name="off">Radio off</string>
+    <string name="on">Playing: %s</string>
+    <string name="connecting">Connecting: %s</string>
+    <string name="no_network">No internet. It goes on by itself when there is some.</string>
+    <string name="station_silent">%s does not answer. Trying again.</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
 
-    <string name="search_title">İstasyon ara</string>
-    <string name="search_hint">İstasyonun adı</string>
-    <string name="search">Ara</string>
-    <string name="search_help">Boş ararsan Türkiye\'de en çok dinlenenler gelir. Liste radio-browser.info sitesinden.</string>
-    <string name="searching">Aranıyor…</string>
-    <string name="search_nothing">Bu adla istasyon bulunamadı.</string>
-    <string name="search_failed">Listeye ulaşılamadı. İnterneti kontrol edip yeniden dene.</string>
-    <string name="share_log">Kayıtları paylaş</string>
+    <string name="search_title">Find a station</string>
+    <string name="search_hint">Name of the station</string>
+    <string name="search">Search</string>
+    <string name="search_help">An empty search shows the most heard in Turkey. The list comes from radio-browser.info.</string>
+    <string name="searching">Searching…</string>
+    <string name="search_nothing">No station found by this name.</string>
+    <string name="search_failed">The list could not be reached. Check the internet and try again.</string>
+    <string name="keep_alive_title">So that it is not closed on the road</string>
+    <string name="open_settings">Open settings</string>
+    <string name="open_app_info">Open app info</string>
+    <string name="share_log">Share the logs</string>
+
+    <!-- Against background kills, by brand. Menu names are from the makers' own pages, see the roadmap. -->
+    <string name="keep_alive_huawei">Huawei: search the settings for \"App launch\", turn off \"Manage automatically\" for BT GPS Radio and switch on all three: Auto-launch, Secondary launch and Run in background. Otherwise it may be closed on the road.</string>
+    <string name="keep_alive_samsung">Samsung: Settings &gt; Battery (or Battery and device care &gt; Battery) &gt; Background usage limits &gt; \"Never sleeping apps\", and add BT GPS Radio with +. Otherwise it may be closed on the road.</string>
+    <string name="keep_alive_xiaomi">Xiaomi, Redmi, POCO: in the app info of BT GPS Radio, switch on autostart and set Battery saver to \"No restrictions\". If autostart is not there: Settings &gt; Apps &gt; Permissions &gt; Background autostart. The app cannot read these.</string>
+    <string name="keep_alive_lenovo">Lenovo: if Settings &gt; Battery has a background app management, allow BT GPS Radio there. If a Lenovo manager app cleans up memory by itself, add BT GPS Radio to its exceptions. If the app info offers \"Unrestricted\" for the battery, choose it.</string>
+    <string name="keep_alive_other">If the app info of BT GPS Radio offers \"Unrestricted\" for the battery, choose it. If the tablet maker has a list of apps that are put to sleep or closed, keep BT GPS Radio off it.</string>
 </resources>

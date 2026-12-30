@@ -18,7 +18,7 @@ import app.btgpsdeck.deck.SetupItem.LOCATION
 import app.btgpsdeck.deck.SetupItem.MOCK_LOCATION_APP
 import app.btgpsdeck.deck.SetupItem.ORGANIC_MAPS
 import app.btgpsdeck.deck.SetupItem.PHONE_CHOSEN
-import app.btgpsdeck.deck.SetupItem.TURKISH_VOICE
+import app.btgpsdeck.deck.SetupItem.VOICE
 import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.link.PositionSource
 import org.junit.After
@@ -39,7 +39,7 @@ class SetupChecksTest {
     private val adapter = app.getSystemService(BluetoothManager::class.java).adapter
 
     /** The voice is checked elsewhere, because the speech engine takes its time to answer. */
-    private val readable = SetupItem.entries.toSet() - TURKISH_VOICE
+    private val readable = SetupItem.entries.toSet() - VOICE
 
     @Before
     fun setUp() {
@@ -99,7 +99,7 @@ class SetupChecksTest {
         assertNull(action(PHONE_CHOSEN))
         assertEquals(Settings.ACTION_LOCATION_SOURCE_SETTINGS, action(LOCATION))
         assertEquals("https://organicmaps.app/", settingsPage(ORGANIC_MAPS, app)?.dataString)
-        assertEquals("com.android.settings.TTS_SETTINGS", action(TURKISH_VOICE))
+        assertEquals("com.android.settings.TTS_SETTINGS", action(VOICE))
         assertEquals("package:${app.packageName}", settingsPage(BATTERY_EXEMPTION, app)?.dataString)
     }
 

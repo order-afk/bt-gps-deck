@@ -24,7 +24,8 @@ is the order of work, with a model and an effort for each phase. A phase gets it
   F-Droid does not. Organic Maps has a switch for it, "Google Play Konum Hizmetleri".
 - **Android 13 and later** lock notification access for an app that was installed from a file, and Android 15 also locks
   "display over other apps", until the user picks "Allow restricted settings" in the app info. The setup does not know that.
-- **Words:** the setup speaks of EMUI, the phone app of HyperOS, and both apps know Turkish only.
+- **Words:** the setup speaks of EMUI, the phone app of HyperOS, and both apps know Turkish only. *(Settled in Phase 8, for all
+  three apps.)*
 
 ## Phases
 
@@ -135,9 +136,26 @@ The radio is therefore a third app, `:radio`, which the deck plays like any othe
 
 ### Phase 8: setup by brand, and English
 
-- Instructions against background kills for Huawei, Samsung, Xiaomi, Lenovo and a general one, in both apps. The brand is read
-  from the device. Take the names of the menus from the makers' own pages.
-- English and Turkish in both apps. The voice in the setup is the one of the tablet's language.
+- Instructions against background kills for Huawei, Samsung, Xiaomi, Lenovo and a general one, in all three apps: in
+  `:phone` for the phone, and in `:deck` and `:radio` for the tablet. The brand is read from the device. Take the names of the
+  menus from the makers' own pages.
+- English and Turkish in all three apps. Names of radio stations are not translated. The voice in the setup is the one of the
+  tablet's language.
+
+**Done on 2026-12-30**, on the JVM only, on no emulator or device:
+
+- English is what a device in any language without texts of its own gets. Turkish is in `values-tr`. The deck's picture tests
+  draw every scene in both languages at all six sizes.
+- The voice is asked for in the tablet's own language, also on one that sees the English texts. Capitals on the covers and the
+  order of the apps follow that language too.
+- The brand is read by `makerOf` in `:core`. An older Honor counts as Huawei, a newer one gets the general words.
+- **Where the menu names come from**, as read through a web search on 2026-12-30, because the makers' sites could not be
+  opened from the session: Huawei consumer support ("Unable to run background apps", in English and Turkish), Samsung support
+  on sleeping apps (US, and Türkiye for "Hiç oto. uykuya geçirilmeyen uygulamalar"), Xiaomi support (autostart in English and
+  Turkish, "No restrictions" from the pages of its wearables).
+- **Not from a maker's own page:** Lenovo has none that names a setting. "Background app management" and the memory cleaner are
+  from Lenovo's community forum, and their Turkish names are a description. Android's "Unrestricted" / "Kısıtlanmamış" is from
+  Google's help. The words therefore say "if there is one".
 
 ### Phase 9: icon, README, signed release
 

@@ -107,11 +107,9 @@ internal fun rememberFitting(text: String, sizes: List<Int>, lineHeight: TextUni
 
 private fun letterStyle() = textStyle(LETTER_SIZE.sp, FontWeight.ExtraBold, lineHeight = 1.em)
 
-private val TURKISH: Locale = Locale.forLanguageTag("tr")
-
-/** The first letter or number of the [name], as a capital. Null: it has none. */
-internal fun coverLetter(name: String): String? =
-    name.firstOrNull(Char::isLetterOrDigit)?.toString()?.uppercase(TURKISH)
+/** The first letter or number of the [name], as a capital of the [language]: in Turkish "i" becomes "İ". Null: it has none. */
+internal fun coverLetter(name: String, language: Locale = Locale.getDefault()): String? =
+    name.firstOrNull(Char::isLetterOrDigit)?.toString()?.uppercase(language)
 
 private fun hasAccentAbove(letter: String): Boolean =
     Normalizer.normalize(letter, Normalizer.Form.NFD).any { it in '\u0300'..'\u0315' }

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="replay_name">Deneme sürüşü (gerçek konum değil)</string>
+    <string name="replay_name">Test drive (not a real position)</string>
 </resources>

@@ -11,6 +11,9 @@ which is optional, plays internet radio and knows nothing about the position.
 | `:radio` | plays internet radio for the deck (`app.btgpsdeck.radio`, Android 10 or later), optional | tablet |
 | `:core` | shared rules and wire format, pure Kotlin | |
 
+The apps speak Turkish on a device that is set to Turkish, and English on every other. Each says how to keep it from being closed
+in the background, in the words of the device's maker.
+
 - Design: [`docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md`](docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md)
 - Look and layout of the deck: [`docs/superpowers/specs/2026-12-30-horizon-design.md`](docs/superpowers/specs/2026-12-30-horizon-design.md)
 - Plan and progress: [`docs/superpowers/plans/2026-12-26-bt-gps-deck.md`](docs/superpowers/plans/2026-12-26-bt-gps-deck.md)

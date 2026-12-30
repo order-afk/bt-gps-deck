@@ -1,5 +1,6 @@
 package app.btgpsdeck.radio
 
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.btgpsdeck.core.Maker
 import app.btgpsdeck.core.OwnRadio.Trouble
+import app.btgpsdeck.core.makerOf
 
 internal sealed interface Results {
     data object None : Results
@@ -64,6 +67,8 @@ internal class StationActions(
     val play: (Station) -> Unit = {},
     val toggle: () -> Unit = {},
     val shareLog: () -> Unit = {},
+    /** To the settings where the maker's way of closing apps can be switched off. */
+    val openSettings: (Maker) -> Unit = {},
 )
 
 /** The same as those of the deck's setup. */
@@ -113,9 +118,28 @@ private fun Favorites(stations: List<Station>, heard: Heard, actions: StationAct
                 Sign(R.drawable.ic_remove, stringResource(R.string.remove, station.name)) { actions.remove(station) }
             }
         }
+        item { KeepAlive(actions.openSettings) }
         item {
             Wide(stringResource(R.string.share_log), Modifier.padding(vertical = 24.dp), actions.shareLog)
         }
+    }
+}
+
+/** The radio plays without a screen for a whole drive, and tablets like to close such apps. */
+@Composable
+private fun KeepAlive(openSettings: (Maker) -> Unit) {
+    val maker = makerOf(Build.MANUFACTURER, Build.BRAND)
+    val help = when (maker) {
+        Maker.HUAWEI -> R.string.keep_alive_huawei
+        Maker.SAMSUNG -> R.string.keep_alive_samsung
+        Maker.XIAOMI -> R.string.keep_alive_xiaomi
+        Maker.LENOVO -> R.string.keep_alive_lenovo
+        Maker.OTHER -> R.string.keep_alive_other
+    }
+    Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(8.dp)) {
+        Label(stringResource(R.string.keep_alive_title), 20.sp, weight = FontWeight.Bold)
+        Label(stringResource(help))
+        Wide(stringResource(if (maker.onAppPage) R.string.open_app_info else R.string.open_settings)) { openSettings(maker) }
     }
 }
 

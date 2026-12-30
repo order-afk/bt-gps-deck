@@ -43,5 +43,5 @@ its permissions, the chosen phone and the mock location choice.
 
 ## Language
 
-Code, commits and docs in English. App text in Turkish, in string resources. Talk to Emir in Turkish,
+Code, commits and docs in English. App text in English (`values`) and Turkish (`values-tr`), in string resources. Talk to Emir in Turkish,
 short and direct.

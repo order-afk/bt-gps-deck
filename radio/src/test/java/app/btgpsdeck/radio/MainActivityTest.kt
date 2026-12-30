@@ -1,5 +1,7 @@
 package app.btgpsdeck.radio
 
+import androidx.compose.ui.test.performScrollTo
+import android.provider.Settings
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
@@ -31,12 +33,13 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 import org.robolectric.annotation.GraphicsMode
 
 /** 1280x800 px, like the T8. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [29], qualifiers = "w816dp-h533dp-land-hdpi")
+@Config(sdk = [29], qualifiers = "tr-w816dp-h533dp-land-hdpi")
 class MainActivityTest {
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -107,6 +110,17 @@ class MainActivityTest {
             compose.onNodeWithText("Radyo b cevap vermiyor. Yeniden deneniyor.").assertIsDisplayed()
             compose.onNodeWithContentDescription("Duraklat").performClick()
             compose.onNodeWithText(app.getString(R.string.off)).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(sdk = [29], qualifiers = "en-w816dp-h533dp-land-hdpi")
+    fun `screen says in the tablet's language how its maker lets the radio live, and leads there`() {
+        ShadowBuild.setManufacturer("samsung")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(app.getString(R.string.keep_alive_samsung)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Open settings").performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
+            assertEquals(Settings.ACTION_SETTINGS, shadowOf(app).nextStartedActivity.action)
         }
     }
 

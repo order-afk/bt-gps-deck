@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BT GPS Telefon</string>
+
+    <string name="channel_sender">Tablet bağlantısı</string>
+    <string name="notification_sender">Tablet köprüsü çalışıyor</string>
+
+    <string name="status_connected">Tablete konum gönderiliyor</string>
+    <string name="status_ready">Hazır. Bu uygulamayı açık tutman gerekmiyor, tablet bağlanınca kendiliğinden başlar.</string>
+    <string name="status_setup">Önce şu ayarlar gerekiyor:</string>
+
+    <string name="step_bluetooth">Yakındaki cihazlar ve bildirim iznini ver</string>
+    <string name="step_location">Konum iznini ver (tam konum)</string>
+    <string name="step_background">Konum iznini \"Her zaman izin ver\" yap</string>
+    <string name="step_battery">Pil kısıtlamasını kaldır</string>
+    <string name="step_tablet">Hangi tablet?</string>
+    <string name="no_paired_tablet">Eşleşmiş cihaz yok. Bluetooth\'u aç, tableti telefonun Bluetooth ayarlarından eşleştir ve buraya dön.</string>
+    <string name="tablet_failed">Tablet seçilemedi. Konum ve Bluetooth açık olsun, tablette Bluetooth ayarları ekranı açıkken yeniden dene.</string>
+    <string name="change_tablet">Tableti değiştir</string>
+
+    <string name="open_settings">Ayarları aç</string>
+    <string name="open_app_info">Uygulama bilgisini aç</string>
+    <string name="share_log">Kayıtları paylaş</string>
+
+    <!-- Against background kills, by brand. Menu names are from the makers' own pages, see the roadmap. -->
+    <string name="keep_alive_huawei">Huawei: Ayarlar\'da \"Uygulama başlatma\" diye ara, BT GPS Telefon için otomatik yönetimi kapat ve üç anahtarı da aç: Oto-başlatma, İkincil başlatma, Arka planda çalışma. Yoksa bu uygulama yolda kapatılabilir.</string>
+    <string name="keep_alive_samsung">Samsung: Ayarlar &gt; Pil (ya da Cihaz bakımı &gt; Pil) &gt; Arka plan kullanım sınırları &gt; \"Hiç oto. uykuya geçirilmeyen uygulamalar\" bölümünde + ile BT GPS Telefon uygulamasını ekle. Yoksa bu uygulama yolda kapatılabilir.</string>
+    <string name="keep_alive_xiaomi">Xiaomi, Redmi, POCO: BT GPS Telefon uygulama bilgisinde \"Otomatik başlatma\"yı aç, \"Pil tasarrufu\"nu \"Kısıtlama yok\" yap. Otomatik başlatma orada yoksa: Ayarlar &gt; Uygulamalar &gt; İzinler &gt; Arka plan otomatik başlatma. Uygulama bunları okuyamıyor.</string>
+    <string name="keep_alive_lenovo">Lenovo: Ayarlar &gt; Pil altında arka plan uygulama yönetimi varsa orada BT GPS Telefon uygulamasına izin ver. Belleği kendiliğinden temizleyen bir Lenovo yönetici uygulaması varsa BT GPS Telefon uygulamasını istisnalarına ekle. Uygulama bilgisinde \"Kısıtlanmamış\" pil seçeneği varsa onu seç.</string>
+    <string name="keep_alive_other">BT GPS Telefon uygulama bilgisinde pil için \"Kısıtlanmamış\" seçeneği varsa onu seç. Telefonun üreticisinin uyutulan ya da kapatılan uygulamalar listesi varsa BT GPS Telefon o listede olmasın.</string>
+</resources>

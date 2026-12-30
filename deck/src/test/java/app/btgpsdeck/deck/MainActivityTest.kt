@@ -59,6 +59,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowTextToSpeech
 import org.robolectric.shadows.ShadowToast
@@ -98,7 +99,7 @@ class MainActivityTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             sign(R.string.everything).performClick()
-            compose.onNodeWithText("ayar eksik", substring = true).performClick()
+            compose.onNodeWithText("settings missing", substring = true).performClick()
             text(app.getString(R.string.chosen_phone, "Poco")).performScrollTo()
             button(R.string.change_phone).performClick()
             text("Poco").assertIsDisplayed()
@@ -221,9 +222,12 @@ class MainActivityTest {
                 text(app.getString(R.string.item_missing, app.getString(item))).performScrollTo()
                 button(fix)
             }
-            text(app.getString(R.string.item_checking, app.getString(R.string.setup_voice))).performScrollTo()
-            text(app.getString(R.string.setup_app_launch)).performScrollTo()
-            button(R.string.setup_app_launch_button)
+            text(app.getString(R.string.item_checking, voice())).performScrollTo()
+            // Robolectric is no known brand, so it gets the general words.
+            text(app.getString(R.string.keep_alive_other)).performScrollTo()
+            text(app.getString(R.string.setup_keep_alive_radio)).performScrollTo()
+            compose.onAllNodesWithText(app.getString(R.string.setup_restricted_button)).onFirst().performScrollTo().performClick()
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(app).nextStartedActivity.action)
 
             button(R.string.setup_battery_button).performClick()
             assertEquals(
@@ -237,11 +241,34 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
             shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(TextToSpeech.SUCCESS)
-            val missing = app.getString(R.string.item_missing, app.getString(R.string.setup_voice))
+            val missing = app.getString(R.string.item_missing, voice())
             compose.waitUntil(5000) { compose.onAllNodesWithText(missing).fetchSemanticsNodes().isNotEmpty() }
             button(R.string.setup_voice_button).performClick()
             assertEquals("com.android.settings.TTS_SETTINGS", shadowOf(app).nextStartedActivity.action)
             button(R.string.setup_voice_install)
+        }
+    }
+
+    /** The one that the setup asks for, on a tablet with [language] as the name of its own. */
+    private fun voice(language: String = "English") = app.getString(R.string.setup_voice, language)
+
+    @Test
+    fun `setup names the voice and the maker of the tablet, in Turkish on a Turkish one`() {
+        RuntimeEnvironment.setQualifiers("+tr")
+        ShadowBuild.setManufacturer("HUAWEI")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            text("Bakılıyor: Türkçe ses").performScrollTo()
+            text(app.getString(R.string.keep_alive_huawei)).performScrollTo()
+            button(R.string.setup_keep_alive_button).performClick()
+            assertEquals(Settings.ACTION_SETTINGS, shadowOf(app).nextStartedActivity.action)
+        }
+    }
+
+    @Test
+    fun `tablet in a language without texts of its own gets English, and is asked for its own voice`() {
+        RuntimeEnvironment.setQualifiers("+de")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            text("Checking: German voice").performScrollTo()
         }
     }
 
@@ -327,16 +354,16 @@ class MainActivityTest {
             button(R.string.save_place).performClick()
             button(R.string.back).performClick()
 
-            text("Ev").assertHeightIsAtLeast(120.dp).performClick()
-            assertEquals("geo:41.0082,28.9784?q=41.0082,28.9784(Ev)", shadowOf(app).nextStartedActivity.dataString)
+            text(app.getString(R.string.home)).assertHeightIsAtLeast(120.dp).performClick()
+            assertEquals("geo:41.0082,28.9784?q=41.0082,28.9784(${app.getString(R.string.home)})", shadowOf(app).nextStartedActivity.dataString)
 
             sign(R.string.everything).performClick()
             sign(R.string.edit_places).performClick()
             // Suggested again, it would replace the home that is already there.
             field(R.string.place_name).assert(hasText(app.getString(R.string.home)).not())
-            text(app.getString(R.string.remove_place, "Ev")).performScrollTo().performClick()
+            text(app.getString(R.string.remove_place, app.getString(R.string.home))).performScrollTo().performClick()
             button(R.string.back).performClick()
-            text("Ev").assertDoesNotExist()
+            text(app.getString(R.string.home)).assertDoesNotExist()
         }
     }
 
@@ -492,7 +519,7 @@ class MainActivityTest {
             assertTrue(barsHidden())
             sign(R.string.everything).performClick()
             assertTrue(barsHidden())
-            compose.onNodeWithText("ayar eksik", substring = true).performClick()
+            compose.onNodeWithText("settings missing", substring = true).performClick()
             assertFalse(barsHidden())
             button(R.string.done).performClick()
             assertTrue(barsHidden())
@@ -610,7 +637,7 @@ class MainActivityTest {
             button(R.string.done).performClick()
             sign(R.string.everything).performClick()
             text(app.getString(R.string.radio)).assertDoesNotExist()
-            compose.onNode(hasText("ayar", substring = true) and hasText("ksik", substring = true)).performClick()
+            compose.onNode(hasText("issing", substring = true)).performClick()
 
             button(R.string.radio_choose).performClick()
             button(R.string.player_show_all).performClick()
