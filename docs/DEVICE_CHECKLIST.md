@@ -64,9 +64,12 @@ Open BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, w
       each on the main screen: Organic Maps opens at the right spot with the whole name. Places from before the update are
       still there, and each has its own color.
 - [ ] "Tümü": every button leads where its name says. "Uygulamalar" shows all apps and opens them.
-- [ ] **Music, before giving any permission:** play something in a music app, then open the deck. The round button pauses and
-      resumes it, the one next to it goes to the next song. Tap "Müzik" there: the large buttons do the same.
-- [ ] Close the music app completely and press "Çal": either the music starts, or after 4 seconds the list of apps opens.
+- [ ] **Music:** play something in Fossify, then open the deck. The round button pauses and resumes it, the one next to it goes
+      to the next song. Tap the song there: the large buttons do the same, and "Geri" too. If one does nothing, send the
+      tablet's log. Its lines with `music:` tell which app was asked.
+- [ ] "Tümü" > "Kurulum" > "Müzik uygulamasını seç": choose Fossify. Close it completely, press "Çal" on the deck: it goes on with
+      the last song within 8 seconds, or else Fossify opens.
+- [ ] With Fossify chosen, play a video in another app: the deck stays with Fossify. Back to "Otomatik": it shows the other app.
 - [ ] "Tümü" > "Kurulum" > "Bildirim erişimini aç" opens a page where BT GPS Tablet can be switched on. Then the name, the
       artist and the cover of the song are there, and the screen takes the color of the cover. Still so after a restart of
       the tablet.
