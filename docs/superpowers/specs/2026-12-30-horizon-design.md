@@ -131,12 +131,13 @@ asked for in the setup, each with a line on what it is for.
 
 ## Not proven until tried
 
-1. Android 10 refuses notification access on tablets that are marked as low on memory, and "display over other apps" on the
-   Go edition. Whether the T8 is one of them is unknown. The first build writes this and the screen density to the log.
+1. ~~Android 10 refuses notification access on tablets that are marked as low on memory.~~ **Settled on 2026-12-30:** the log
+   of the T8 says `1224x800, 240 dpi, font 1.0, low memory: false`. So Android does not refuse it, nor the buttons over the
+   map. The full screen is 1280x800 and one dp is 1.5 px, so 120 px are 80 dp.
 2. EMUI may hide or take back "display over other apps".
 3. Organic Maps stays smooth with the two buttons above it.
 
-If 1 or 2 fails, the deck loses the title and the cover, or the buttons over the map. Nothing else depends on them.
+If 2 fails, the deck loses the buttons over the map. Nothing else depends on them.
 
 ## Order of work
 
