@@ -114,7 +114,11 @@ As built in Phase 3. The left column says how things stand, the right one where 
   flicker. "Konum gecikiyor" says that it is older.
 - Day and night follow the sun where the car is. The app keeps that area in whole degrees.
 - The countdown is on the deck at once and makes its sound after 5 s, as the power also drops when the engine starts.
-- On battery the bridge also ends 30 s after the screen goes off, even when the driver has cancelled the countdown.
+- On battery the bridge also ends 30 s after the screen goes off, and 5 min after the phone is gone, even when the driver
+  has cancelled the countdown. The second rule is there because Organic Maps keeps the screen on by itself.
+- When the bridge has ended, a message stays, as the map may still be in front. It makes a sound only if the car
+  moved after the power went: then the power failed on the road.
+- On the charger the deck keeps the screen on, while it looks for the phone for 2 min at most.
 - Turkish UI, all text in string resources. **[call]**
 - The deck can be chosen as the tablet's home app, so it is on screen when the tablet wakes. **[call]**
 - A place is saved with "save this position" or by typing coordinates. **[call]**

@@ -1,157 +1,144 @@
 # Device checklist
 
-Only what cannot be tested without the real tablet and phone. Emir ticks these.
+Only what cannot be tested without the real tablet and phone. Emir ticks these, from top to bottom: first at home, then in
+the parked car, then on the road. **On the road a passenger holds the list and looks at the tablet, not the driver.**
 
-## Phase 0: the apps install and start
+Menu names of Android, HyperOS and EMUI are from memory and may differ a little. Those of Organic Maps come from its source
+(release 2026.12.23).
 
-Use the `debug-apks` download of the CI run.
+When something fails, press "Kayıtları paylaş" in both apps ("Kurulum" on the tablet) and send both texts, with the time
+it happened. They hold times, drops and what woke the phone, never a position. Do not clear the app data first.
 
-- [ ] `phone-debug.apk` installs on the Poco X7 Pro, opens, and shows "BT GPS Telefon" on a dark screen.
-- [ ] `deck-debug.apk` installs on the MatePad T8, opens, and shows "BT GPS Tablet" on a dark screen.
-- [ ] The APKs of a later CI run install over these without uninstalling.
+## 1. Install (at home)
 
-## Phase 1: the Bluetooth bridge
+Use the `debug-apks` download of the latest CI run.
 
-Install `phone-debug.apk` and `deck-debug.apk` from the same CI run. The two do not understand older builds.
+- [ ] `phone-debug.apk` on the Poco X7 Pro and `deck-debug.apk` on the MatePad T8, both over the old ones, without
+      uninstalling. The chosen phone, the places and the mock location choice are still there.
 
-### Set up the phone once
-
-The Android menu names below are from memory and may differ a little on HyperOS.
+## 2. Phone (at home)
 
 - [ ] Pair the phone and the tablet in the Bluetooth settings.
-- [ ] Open BT GPS Telefon and go through the steps it shows: nearby devices and notifications, precise location,
-      location "always", battery, tablet. Bluetooth and location must be on while choosing the tablet. If it is not
-      found, open the Bluetooth settings on the tablet and try again.
-- [ ] Turn on autostart and set the battery saver to "no restrictions" for the app. The button "Uygulama bilgisini aç"
-      leads there. The app cannot read these two settings, so it cannot tell when they are missing.
+- [ ] Open BT GPS Telefon and go through its steps: nearby devices and notifications, precise location, location
+      **"always"**, battery, tablet. Bluetooth and location must be on while choosing the tablet. If it is not found, open
+      the Bluetooth settings on the tablet and try again.
+- [ ] "Uygulama bilgisini aç": turn on **autostart** and set the battery saver to **"no restrictions"**. The app cannot read
+      these two, so it cannot tell when they are missing.
 - [ ] The app says "Hazır".
 
-### Set up the tablet once
+## 3. Tablet (at home)
 
-- [ ] Open BT GPS Tablet and choose the phone.
+- [ ] **Developer options:** tap the build number seven times. Then "Select mock location app" > BT GPS Tablet.
 - [ ] Turn location on. Without it Android gives nobody a position, not even ours.
-- [ ] Unlock the developer options (tap the build number seven times), then "Select mock location app" > BT GPS Tablet.
-- [ ] In the battery settings, set the app launch of BT GPS Tablet to manual and allow all three switches.
+- [ ] **App launch:** open the settings, search for "Uygulama başlatma", set BT GPS Tablet to **manual** and allow all three
+      switches. The app cannot read this one either.
+- [ ] Open BT GPS Tablet > "Kurulum" and choose the phone. Every line says "✓".
+- [ ] Every button there opens the page that its text names. Write down any that says "Bu ekran burada açılmıyor".
+- [ ] Switch each setting off once: Bluetooth, location, mock location app, battery. It says "Eksik: …", and "✓ …" again
+      after coming back.
 
-### The gate: Phase 2 starts only when these pass
+## 4. Offline map and voice (at home)
 
-Connect the tablet to a charger. On battery the bridge ends 30 seconds after the screen goes off, on purpose. Open
-BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, when it starts.
+- [ ] Install Organic Maps, **download all maps of Türkiye**, and plan one route by car. It keeps the last type of route.
+- [ ] Install **eSpeak NG** (F-Droid, `com.reecedunn.espeak`) and make it the default in "Ses ayarlarını aç". Emir decided
+      on it on 2026-12-30. SherpaTTS is out, as it crashes on this tablet.
+- [ ] The setup says "✓ Türkçe ses". If it says "Eksik" with the engine installed, open the engine's own app once, as its
+      first start can take longer than the 10 seconds that the setup waits.
+- [ ] Close Organic Maps completely and open it again. "Sesli Yönlendirme" on, "Ses Dili" Türkçe, then "Sesli Yönlendirmeleri
+      Sına" is heard. If its first start was without a Turkish engine, it stays with English until this is changed by hand.
+- [ ] Switch Wi-Fi off and test the map and the voice again.
 
-- [ ] Both apps swiped away, phone locked in a pocket: open BT GPS Tablet, it goes live. Note how long it took.
-- [ ] Organic Maps shows and follows the position.
-- [ ] 30 minutes of driving with Organic Maps in front: note every drop and how long it lasted.
-- [ ] Walk away with the phone until the tablet says "Sinyal kayboldu" or "Telefon aranıyor…", come back: it recovers.
+## 5. First connection (at home, tablet on the charger, near a window)
 
-More that only the real devices can show:
+Open BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, when it starts.
 
-- [ ] Turn Bluetooth off and on, once on the tablet and once on the phone: it recovers both times.
-- [ ] While it is live, turn Bluetooth off on the tablet: it says at once "Tabletin Bluetooth'u kapalı", and never
-      "Telefon aranıyor…". The same when Bluetooth is already off as the app opens.
-- [ ] Set the mock location app to "none" while the phone sends positions, then come back to BT GPS Tablet: it does not say
-      "Canlı". Choose BT GPS Tablet again: "Canlı" within a few seconds.
-- [ ] While it is live, turn location off on the phone: the tablet says so within a few seconds. Turn it on again: live.
-- [ ] Take away the phone app's location permission, then open BT GPS Telefon once: the tablet names the missing
-      permission. Set it back to "always": live again.
-- [ ] Take the tablet off the charger and turn the screen off. After a minute the notifications of both apps are gone.
+- [ ] Both apps swiped away and the phone locked in a pocket: open BT GPS Tablet, it says "Canlı". Note how long it took.
+      This is the most important line of the list. If it fails, send both logs before anything else.
+- [ ] Organic Maps shows the position.
+- [ ] The main screen: nothing is cut off or overlaps. Take a picture of it.
+- [ ] "Yer ekle veya sil": save "Ev" with "Şu anki konumu yaz", and `Annem (eski ev) & bahçe` with typed coordinates. Tap
+      each on the main screen: Organic Maps opens at the right spot with the whole name.
+- [ ] Two taps in Organic Maps are left: "Varış yeri", then "Başla". The first time it also asks "Kabul Et". Note it if there
+      are more. While it guides to one place, tapping the other one on the deck replaces the route with the same two taps.
 
-Unplug the tablet when you are done, also at home. As long as it has power it counts as driving, and the phone's GPS
-keeps running.
+### Things that go wrong on purpose
 
-### Afterwards
+Wait for "Canlı" before each of them.
 
-Press "Kayıtları paylaş" in both apps and send both texts. They hold times, drops and what woke the phone. They never
-hold a position. If the phone did not wake, these decide what to try next, so do not clear the app data first.
+- [ ] Bluetooth off and on, once on the tablet and once on the phone: it recovers both times. While it is off on the tablet,
+      the deck says "Tabletin Bluetooth'u kapalı", never "Telefon aranıyor…".
+- [ ] Location off on the phone while Organic Maps is in front: after about 8 seconds "Sinyal kayboldu" with a sound, only
+      once. The deck says why. On again: the message goes away.
+- [ ] Take away the phone app's location permission, then open BT GPS Telefon once: the deck names the missing permission.
+      Set it back to "always": live again.
+- [ ] Location off on the **tablet** while Organic Maps is in front: "Harita artık konum almıyor" with a sound, and the deck
+      does not say "Canlı". On again: it follows again.
+- [ ] Mock location app set to nothing: within 2 seconds "Harita artık konum almıyor" on top of everything, with a sound. Tap
+      it: the setup says "Eksik: Sahte konum uygulaması". Choose BT GPS Tablet again: the map follows again.
+- [ ] Walk away with the phone until "Sinyal kayboldu" or "Telefon aranıyor…", come back: it recovers.
 
-## Phase 2: Organic Maps handover
-
-Install both APKs of the new CI run over the old ones. Button and menu names of Organic Maps come from its source
-(release 2026.12.23), those of EMUI are from memory.
-
-### Setup screen
-
-Open it with the yellow button ("Eksik ayar: …" or "3 ayar eksik") or "Kurulum" on the main screen of BT GPS Tablet.
-
-- [ ] The chosen phone and the mock location choice are still there after the update.
-- [ ] Switch each setting off once. It then says "Eksik: …", and "✓ …" again after coming back: Bluetooth, location,
-      mock location app, battery.
-- [ ] Every button opens the page that the text names, above all "Pil kısıtlamasını kaldır" (Android's own question)
-      and "Ses ayarlarını aç". Write down any that says "Bu ekran burada açılmıyor".
-- [ ] "Ayarları aç", then search for "Uygulama başlatma": BT GPS Tablet can be set to manual there. The app cannot
-      read this setting, so it never says whether it is done.
-- [ ] Organic Maps shows "✓". Note where it came from: AppGallery, F-Droid or its website.
-
-### From a place to guidance
-
-Before this, download the maps of Türkiye in Organic Maps and plan one route by car. It keeps the last type of route.
-
-- [ ] "Yer ekle veya sil": save "Ev" with "Şu anki konumu yaz" at home, and a place named `Annem (eski ev) & bahçe` with
-      typed coordinates.
-- [ ] Tap each place on the main screen. Organic Maps opens at the right spot and shows the whole name.
-- [ ] Two taps in Organic Maps are left: "Varış yeri", then "Başla". The very first time it also asks "Kabul Et".
-      Note it if there are more. Android lets no other app take these two away.
-- [ ] While it is already guiding to one place, go back to BT GPS Tablet and tap the other one: the same two taps
-      replace the route.
-
-### Losing the mock location choice
-
-- [ ] While it is live, open the developer options and set the mock location app to nothing. Within 2 seconds
-      "Harita artık konum almıyor" comes up on top of whatever is on the screen, with a sound.
-- [ ] Tap it: BT GPS Tablet opens the setup, which says "Eksik: Sahte konum uygulaması".
-- [ ] Choose BT GPS Tablet again: the message goes away and the map follows again.
-
-### Turkish voice
-
-The tablet has no Google voice. Organic Maps speaks with the tablet's **default** engine. Install eSpeak NG, make it the
-default in "Ses ayarlarını aç", close Organic Maps completely and open it
-again, set "Sesli Yönlendirme" on and "Ses Dili" to Türkçe, and press "Sesli Yönlendirmeleri Sına". If the first start
-of Organic Maps was without a Turkish engine, it has stored English and stays with it until this is changed by hand.
-
-Emir decided on 2026-12-30: **eSpeak NG** (F-Droid, `com.reecedunn.espeak`). It is small and quick and sounds like a
-robot. SherpaTTS is out, as it crashes on this tablet.
-
-The first start of an engine can take longer than the 10 seconds that the setup waits. If it says "Eksik: Türkçe ses" with
-the engine installed, open the engine's own app once, then the setup again.
-
-- [ ] The setup screen says "✓ Türkçe ses".
-- [ ] Organic Maps offers Türkçe, and the test is heard, also through the car's speakers over AUX.
-- [ ] Directions and street names are understood at 100 km/h with the window closed.
-- [ ] "Turn right" comes in time, not after the corner.
-- [ ] Organic Maps stays smooth, and the bridge has no drops for 15 minutes.
-- [ ] Switch Wi-Fi off and test the voice again.
-- [ ] Without any Turkish engine the setup says "Eksik: Türkçe ses" and explains what to install.
-
-## Phase 3: deck screen, parking and heat
-
-Install both APKs of the new CI run over the old ones. The two apps still understand each other's older build.
-
-### The screen
-
-- [ ] Nothing is cut off or overlaps. A picture of the main screen helps.
-- [ ] Speed: about the same as the car's own, and "0" at a red light.
-- [ ] Readable with the sun on it, and not blinding at night. It turns dark by itself at sunset. Until the first position
-      ever it follows the tablet's own dark mode.
-- [ ] On the charger and with the phone connected, the screen stays on while the deck is in front.
-
-### Parking
+### Without power
 
 - [ ] Pull the charger with the deck in front: "Elektrik kesildi" counts down from 30. Plug it in again: back to the speed.
 - [ ] The same with Organic Maps in front: after 5 seconds a message with a sound, on top of the map.
-- [ ] "Açık kalsın" works on the deck and in the message. The bridge then goes on until 30 seconds after the screen goes off.
-- [ ] Let it run out: the deck says "Bağlantı kapalı", both notifications of the bridge are gone, the phone stops within
-      30 seconds, and the screen goes to sleep. With the map in front, "Harita artık konum almıyor" stays as a message.
-- [ ] Plug it in again with the deck in front: it connects without a tap.
-- [ ] Start the engine with everything running: no message. If there is one, note how long the power was gone.
-
-### Alerts over the map
-
-- [ ] Turn location off on the phone while Organic Maps is in front: after about 8 seconds "Sinyal kayboldu" with a sound, only
-      once. Turn it on again: the message goes away.
-- [ ] Heat: "Tablet çok ısındı" comes at 45 °C. Do not heat the tablet to try this. Note it if it ever shows up in the sun.
+- [ ] "Açık kalsın" works on the deck and in the message.
+- [ ] Let it run out: "Bağlantı kapalı", the phone's notification is gone within 30 seconds, and the tablet's screen goes to
+      sleep. With the map in front, "Harita artık konum almıyor" stays as a message.
+- [ ] Plug it in with the deck in front: it connects without a tap.
 
 ### Home app (optional)
 
-- [ ] "Kurulum" > "Ana ekranı seç" opens a page where BT GPS Tablet can be chosen. Note the name of the page. If EMUI does not
-      offer it, everything else works without it.
-- [ ] As the home app: the home button leads from the map to the deck, and the deck is there when the tablet wakes.
-- [ ] The same page brings Huawei's home screen back.
+- [ ] "Kurulum" > "Ana ekranı seç" opens a page where BT GPS Tablet can be chosen. Note its name. If EMUI does not offer it,
+      everything else works without it.
+- [ ] The home button leads from the map to the deck, and the deck is there when the tablet wakes. The same page brings
+      Huawei's home screen back.
+
+Unplug the tablet when you are done at home. As long as it has power it counts as driving, and the phone's GPS keeps
+running.
+
+## 6. Engine start (parked car)
+
+- [ ] Get in with the phone in a pocket and start the engine. The deck says "Canlı" with at most one tap on the tablet.
+- [ ] Start the engine with everything running: no message about the power. If there is one, note how long it was gone.
+- [ ] The tablet is charging, and the cable does not come loose when it is touched.
+- [ ] Nothing on the mount covers the road, the air bag or the controls.
+
+## 7. On the road (with a passenger)
+
+- [ ] Speed: about the same as the car's own, and "0" at a red light, where it stays "Canlı".
+- [ ] 30 minutes with Organic Maps in front: note every drop and how long it lasted.
+- [ ] **Tunnel:** the message comes once and the map stands still, without jumping. After the tunnel it is live again without
+      a tap. Note how long that took.
+- [ ] Readable with the sun on it, and not blinding at night. It turns dark by itself at sunset.
+
+- [ ] Afterwards look at the tablet's log ("Kurulum" > "Kayıtları paylaş"): how often does it say "restarted by the
+      system"? Each time EMUI has killed the app.
+
+## 8. Voice over AUX (on the road)
+
+- [ ] The directions come through the car's speakers, and so do the two apps' warnings. Note any hum while charging.
+- [ ] Directions and street names are understood at 100 km/h with the windows closed.
+- [ ] "Turn right" comes in time, not after the corner.
+
+## 9. Parking
+
+- [ ] Switch the engine off with Organic Maps in front: the message comes after 5 seconds, and after 30 the bridge ends.
+- [ ] Take the phone along: its notification is gone within 30 seconds after that.
+- [ ] Come back after 10 minutes and start the engine. Open the deck: it goes live. Note the number of taps.
+- [ ] The same after a fuel stop: the map stands still until BT GPS Tablet is opened once. Is that good enough, or should
+      it start again by itself?
+- [ ] If the 12 V socket keeps its power with the engine off, note it. Then the tablet has to be unplugged by hand.
+
+## 10. Twenty minutes in the sun
+
+On a drive, with the engine running and Organic Maps guiding.
+
+- [ ] Before and after, note the temperature on the deck: ____ °C and ____ °C.
+- [ ] After, note the memory of BT GPS Tablet: ____ MB, **at most 80**. With a computer:
+      `adb shell dumpsys meminfo app.btgpsdeck.deck`, the number next to `TOTAL`. Without one, "Running services" in the
+      developer options gives a rough number.
+- [ ] Organic Maps is still smooth, and the bridge had no drops.
+- [ ] If "Tablet çok ısındı" shows up at 45 °C, move the tablet out of the sun. Do not heat it on purpose to see this.
+
+**Never leave the tablet in a hot parked car. Take it with you.** Heat can damage the battery and make it swell or burn, and
+the app cannot warn once the bridge has ended.
