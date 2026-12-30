@@ -144,6 +144,9 @@ Checked on 2026-12-26 in the source of Organic Maps (`f4ef8a9`) and in the Andro
   classic Bluetooth connections.
 - The `ProviderProperties` form of `addTestProvider` does not exist on API 29. Use the long form.
 
+Checked on 2026-12-30 on emulators (Phase 6 of the [roadmap](../plans/2026-12-30-every-tablet-roadmap.md)): with Google services
+Organic Maps asks Google's fused provider, and that passes the positions of the deck on. CI repeats this on every pull request.
+
 Not proven until tried, most dangerous first:
 
 1. HyperOS lets the sender wake up when the tablet connects.

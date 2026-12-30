@@ -17,9 +17,9 @@ is the order of work, with a model and an effort for each phase. A phase gets it
 
 - **Screens: fine already.** The picture tests of the driving screens also pass at 7 inch 1024x600, 4:3, 10 inch 1280x800 dp and
   a small 731x411 dp. On 4:3 the music screen leaves an empty strip.
-- **Newer Android: not ready to tell.** Of the deck's 164 tests, 31 fail on API 33 and on 35. The tests never grant the Bluetooth
+- **Newer Android: not ready to tell.** *(Settled in Phase 6: only the tests were at fault.)* Of the deck's 164 tests, 31 fail on API 33 and on 35. The tests never grant the Bluetooth
   permission that Android 12 introduced, which explains many of them. Whether the app has faults of its own there is unknown.
-- **Google tablets: the largest risk.** Organic Maps from its own site and from Google Play takes the position from Google Play
+- **Google tablets: the largest risk.** *(Settled in Phase 6: it works. See below.)* Organic Maps from its own site and from Google Play takes the position from Google Play
   services when they are there (`LocationProviderFactory`), not from the `gps` provider that the deck feeds. The build from
   F-Droid does not. Organic Maps has a switch for it, "Google Play Konum Hizmetleri".
 - **Android 13 and later** lock notification access for an app that was installed from a file, and Android 15 also locks
@@ -51,6 +51,27 @@ waits for a drive.
   from its own site has to show the replayed position there. **Do this first.** If it does not, compare two ways before building
   one: explain the switch in the setup, or ask for the F-Droid build.
 - The setup explains "Allow restricted settings" where Android has it.
+
+**Done on 2026-12-30.** What came out of it, all on emulators and none of it on a real tablet:
+
+- **The switch in Organic Maps can stay as it is, and nobody needs the F-Droid build.** On API 35 with Google services,
+  Organic Maps 2026.12.23 from its own site asks Google's fused provider. That listens to the `gps` provider that the deck
+  feeds, and passes every position on unchanged. In the tunnel of the replay it stays silent, as it should. So neither of the
+  two ways was built. If Google's provider ever says nothing, Organic Maps goes over to Android's own by itself, at least in that
+  release (`LocationHelper.onFusedLocationFailure`).
+- **CI checks it on every pull request**, on API 29 without and API 35 with Google services: `scripts/emulator-check.py`. It
+  reads the position from the page "My Position" of Organic Maps. It takes the newest Organic Maps, so a red check can also
+  mean that Organic Maps has changed or that its map server did not answer.
+- **The 31 failures were the tests' own.** 29 never granted `BLUETOOTH_CONNECT`, and two more failed only after those. The
+  tests now run on API 29, 31, 33 and 35.
+- **The lock is on notification access from Android 13 on, and on the buttons over the map from Android 15 on.** The brightness
+  is free. The menu that lifts the lock is not there until the locked switch was tapped once, and an app cannot read whether
+  it is locked. So the setup explains both steps wherever that Android can have the lock.
+- **The first releases of Android 13 have the lock, but not the menu.** It is missing in the emulator with API 33 and in the source
+  of `android-13.0.0_r1` to `r11`, and there from `r16` on. The setup then says to
+  update the tablet. On API 34 (notification access) and API 35 (both) the way it explains was walked to the end, and the
+  permission could be given.
+- The service came back after a kill on API 35, with and without the battery exemption. The home button over the map works there.
 
 ### Phase 7: screens and buttons on other sizes
 

@@ -182,3 +182,15 @@ On a drive, with the engine running and Organic Maps guiding.
 
 **Never leave the tablet in a hot parked car. Take it with you.** Heat can damage the battery and make it swell or burn, and
 the app cannot warn once the bridge has ended.
+
+## 11. A tablet with Android 13 or later, or with Google services
+
+Not for the MatePad T8. Only when somebody tries another tablet: emulators have shown these, but no real one.
+
+- [ ] Organic Maps from its own site or from Google Play shows the position, with its switch "Google Play Konum Hizmetleri" left
+      on. **With Wi-Fi on too:** Google then also knows a rough position of its own, which no emulator has. If the map jumps or
+      stands still, turn that switch off, try again, and send the log.
+- [ ] With the phone's location off, the map stands still and does not go on to a position from Wi-Fi.
+- [ ] "Tümü" > "Kurulum": below "Bildirim erişimini aç" it explains the lock. Follow it word by word. Write down how the
+      tablet's maker names the menu, if it is not "Kısıtlanmış ayarlara izin verme". An early Android 13 has no such menu until it is updated.
+- [ ] From Android 15 on the same below "Düğmelere izin ver".
