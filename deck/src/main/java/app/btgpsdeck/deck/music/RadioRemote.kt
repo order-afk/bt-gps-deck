@@ -5,6 +5,7 @@ import android.media.AudioManager
 import android.media.session.MediaController
 import android.os.SystemClock
 import android.view.KeyEvent
+import app.btgpsdeck.core.OwnRadio
 import app.btgpsdeck.deck.log
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -103,10 +104,11 @@ internal class RadioRemote(
         isShut = false
     }
 
-    /** False: the app was removed while the deck was open. */
+    /** False: the app was removed while the deck was open. Another one may have taken its place. */
     private fun isStillThere(): Boolean {
-        if (chosen != null && choice.load() == null) {
+        if (chosen != null && choice.load() != chosen) {
             stop()
+            stations = emptyList()
             start()
         }
         return chosen != null
@@ -155,6 +157,8 @@ internal class RadioRemote(
                 station = wanted?.id ?: player?.takeIf { it.isPlaying }?.stationId(),
                 refused = refused,
                 hasAccess = hasAccess,
+                isOwn = chosen == OwnRadio.PACKAGE,
+                trouble = player?.takeIf { it.isPlaying }?.trouble,
             )
         }
         news.value++
@@ -292,6 +296,23 @@ internal class RadioRemote(
         wasAskedToPlay = false
         askedAtMs = null
         command(KeyEvent.KEYCODE_MEDIA_PAUSE)
+    }
+
+    /**
+     * For the end of the drive, by a remote that was not started. The own radio is asked even if nothing is heard, as it may be
+     * waiting for the network. Any other one only if it may be what is heard, so that none is woken for nothing.
+     */
+    suspend fun pauseForGood() {
+        start()
+        try {
+            if (chosen == null || chosen != OwnRadio.PACKAGE && !isHeard()) return
+            if (ask() != true) return
+            pause()
+            val worked = withTimeoutOrNull(ANSWER_WITHIN_MS) { news.first { current()?.isPlaying != true } } != null
+            report("pause at the end of the drive", worked)
+        } finally {
+            stop()
+        }
     }
 
     /** Pause or play. If the app does not tell whether it plays, the opposite of the last command. */

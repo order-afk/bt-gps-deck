@@ -8,7 +8,7 @@ is the order of work, with a model and an effort for each phase. A phase gets it
 - **In:** tablets with Android 10 or later in landscape, of any brand, with or without Google services. Phones with Android 12
   or later, as today.
 - **Out:** older Android, upright screens, other map apps, more than one tablet at a time.
-- Everything in `CLAUDE.md` stays: no `INTERNET`, no Google services in our apps, no position older than 8 s, nothing outlives
+- Everything in `CLAUDE.md` stays: no `INTERNET` except in `:radio`, no Google services in our apps, no position older than 8 s, nothing outlives
   the drive. The T8 stays the tablet that every phase must keep working on.
 - Nobody can try every tablet. "Supported" means: passes on the emulators of Phase 6. The README names the tablets on which
   somebody has really used it.
@@ -34,7 +34,7 @@ is the order of work, with a model and an effort for each phase. A phase gets it
 | 6 | Newer Android and Google tablets | Opus 5.6 | high |
 | 7 | Screens and buttons on other sizes | Opus 5.6 | medium |
 | Radio 1 | A radio app of the driver's choice, next to the music | Opus 5.6 | not set |
-| Radio 2 | Not described yet, see below | not set | not set |
+| Radio 2 | An internet radio of our own, `:radio` | Opus 5.6 | not set |
 | 8 | Setup by brand, and English | Sonnet 5.6 | medium |
 | 9 | Icon, README, signed release | Opus 5.6 | medium |
 | 10 | Review by a fresh session, trial on a second tablet | Opus 5.6 | high |
@@ -112,9 +112,26 @@ therefore possible only through the FM app of the tablet's maker, and that one h
 - Which FM app the T8 has, and what it allows, is open. The checklist asks for it.
 - The rest is in the [design](../specs/2026-12-30-horizon-design.md), "As built: the radio".
 
-### Radio 2
+### Radio 2: an internet radio of our own
 
-Emir named this phase on 2026-12-30 and has not said yet what is in it. It needs his description before somebody starts it.
+The radio has to work on every tablet, so it comes over the internet. The app that knows the position stays without internet.
+The radio is therefore a third app, `:radio`, which the deck plays like any other radio app, only better.
+
+- It is the only app with `INTERNET`, and it asks for no location and no Bluetooth. The gate checks both.
+- The deck knows it by its signature, needs no notification access for it, and uses it if nothing else was chosen.
+- Stations are searched, added, sorted and removed in its own screen, before the drive. They come from Radio Browser.
+- After a pause it plays live. Without a network, or with a dead station, it says which, and goes on by itself.
+- It is paused when the bridge ends, and gone within a minute after a pause.
+- **Out:** recording, podcasts, song recognition, a tuner over USB.
+
+**Done on 2026-12-30**, on the JVM only, with a fake stream. What came out of it:
+
+- **Stations from the start:** TRT FM, Best FM, Alem FM, Kiss Türk and TRT Radyo 1. On 2026-12-30 at 16:33 UTC each answered and
+  sent sound. All five have https and about 128 kbit/s. Kral FM and Radyo 7 could not be checked from there, Power Türk did not
+  answer at its address, so all three are left to the search.
+- Deck and radio have not met on a device or an emulator yet. The checklist starts with that.
+- **Phase 9 has to sign the deck and the radio with the same key**, or the deck does not know its radio.
+- The rest is in the [design](../specs/2026-12-30-horizon-design.md), "As built: the own radio".
 
 ### Phase 8: setup by brand, and English
 

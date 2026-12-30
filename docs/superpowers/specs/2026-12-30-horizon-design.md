@@ -21,7 +21,7 @@ buttons. Leaving the map, changing the music or opening another app still needs 
 ## Not goals
 
 - Our own map, music player, phone calls, weather or traffic.
-- The `INTERNET` permission. It stays out.
+- The `INTERNET` permission. It stays out of the deck.
 - Any change to the bridge, the phone app, or the rules for age, parking and heat.
 
 It has failed if the driver looks at it longer than before, if a pretty sky makes an old position look fine, or if the
@@ -123,7 +123,7 @@ without locking anybody in.
 
 ## Constraints that stay
 
-`CLAUDE.md` applies in full. The ones that matter most here: no `INTERNET`, API 29, 2 GB RAM and at most 80 MB for the deck,
+`CLAUDE.md` applies in full. The ones that matter most here: no `INTERNET` in the deck, API 29, 2 GB RAM and at most 80 MB for the deck,
 no position older than 8 s, nothing outlives the drive.
 
 New permissions: `SYSTEM_ALERT_WINDOW` and `WRITE_SETTINGS`, and a notification listener. All three are optional and are
@@ -262,6 +262,46 @@ send the opposite of the last command, so after a pause in the app itself the fi
 is heard. The receiver of Media3 takes nothing but play.
 
 "Tümü" has one more button when a radio app is chosen, so it scrolls from three places on.
+
+## As built: the own radio
+
+"Radio 2" of the [roadmap](../plans/2026-12-30-every-tablet-roadmap.md), on 2026-12-30. Tested on the JVM only. All of it is
+**[call]** unless the roadmap says it.
+
+**Who may do what.** The deck and `:radio` check each other's signature. The deck may browse and start stations. So may the
+system and apps with notification access, which Android trusts with every player. Everybody else is turned away. The debug key is
+in the repository, so with debug builds anybody could sign an app that passes. Only a release key closes that.
+
+**The choice.** With nothing chosen, or with the chosen app removed, the deck takes its own radio. "Radyo yok" in the setup is a choice
+too and stays. On a deck from before this phase, "Radyo yok" was not told apart from "never chosen", so there the radio shows up once.
+
+**Live, and nothing in the background**
+
+- Each start opens a new connection, and a pause closes it at once. There is no old buffer to go on from.
+- 45 s after a pause the session, the service and the wake lock end. The next tap on a station starts them again.
+- The screen of the radio closes itself when it is left, so that none stays in memory.
+- When the bridge ends, the deck asks the radio to pause and waits at most 5 s for it. Another radio app gets the same, but only
+  if something is heard.
+
+**Directions.** While another app speaks, the radio is silent and its stream goes on, so that it comes back at once and live. After
+30 s of that it lets the connection go. This needs the app that speaks to ask Android for the sound. Whether Organic Maps does
+has to be tried. A call or another player pauses it, and so does a cable that is pulled.
+
+**When nothing is heard**
+
+- The tablet keeps its Wi-Fi when the phone loses the network, so Android says "connected" in a tunnel. After a failure the radio
+  knocks on the hosts of the other stations and of Radio Browser. If none answers, there is no internet, or else the
+  station is dead. A station that answers with an error is dead without asking.
+- It tries again after 1, 2, 4, 8 and then every 15 s, and at once when Android reports a new network. After 60 minutes without
+  sound it gives up and pauses. It counts as playing until then, so the button over the map pauses it.
+- The deck reads the reason from the extras of the session, only from its own radio.
+
+**Data.** The screen shows kbit/s and MB per hour for each station. 128 kbit/s are about 58 MB per hour.
+
+**Radio Browser.** The app names itself to the server, takes a random one from the list that DNS gives, goes on to the next if one
+fails, and reports a station that the driver starts, not the retries. That report goes out once it is heard.
+
+**Plain http** is allowed in `:radio`, as many stations have nothing else. The deck and the phone app have no internet at all.
 
 ## As built for other sizes
 

@@ -6,17 +6,25 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.Signature
 import android.location.LocationManager
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.BatteryManager
 import android.os.Looper
 import android.os.Process
+import app.btgpsdeck.core.OwnRadio
 import app.btgpsdeck.core.SignalState
 import app.btgpsdeck.deck.link.FakePhone
 import app.btgpsdeck.deck.link.PhoneTransport
 import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.link.SendingPhone
 import app.btgpsdeck.deck.location.TestProviders
+import app.btgpsdeck.deck.music.MusicAccess
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +41,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.time.Duration
 
@@ -401,6 +410,30 @@ class DeckLinkServiceTest {
         pass(30)
         // With the newest id, Android refuses to stop the service when yet another start is waiting.
         assertEquals(2, shadowOf(service.get()).stopSelfResultId)
+    }
+
+    @Test
+    fun `own radio is asked to pause before the bridge ends, and cannot hold it up`() {
+        for (name in listOf(app.packageName, OwnRadio.PACKAGE)) {
+            shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(name, "Main"))
+            @Suppress("DEPRECATION")
+            shadowOf(app.packageManager).getInternalMutablePackageInfo(name).signatures = arrayOf(Signature("aa"))
+        }
+        val component = MusicAccess.component(app)
+        shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationListenerAccessGranted(component, true)
+        val controller = MediaController(app, MediaSession(app, "radio").sessionToken)
+        ReflectionHelpers.setField(controller, "mPackageName", OwnRadio.PACKAGE)
+        val playing = PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0, 1f).build()
+        shadowOf(controller).setPlaybackState(playing)
+        shadowOf(app.getSystemService(MediaSessionManager::class.java)).addController(controller)
+
+        start(plugged = true)
+        event(Intent.ACTION_POWER_DISCONNECTED)
+        pass(30)
+        assertFalse("it waits for the radio, which does not answer here", stopped)
+        pass(5)
+        assertTrue("pause at the end of the drive to ${OwnRadio.PACKAGE} had no effect" in app.eventLog().read())
+        assertTrue(stopped)
     }
 
     @Test

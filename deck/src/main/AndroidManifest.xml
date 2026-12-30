@@ -30,6 +30,7 @@
     <queries>
         <package android:name="app.organicmaps" />
         <package android:name="app.organicmaps.web" />
+        <package android:name="app.btgpsdeck.radio" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>

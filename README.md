@@ -1,12 +1,14 @@
 # bt-gps-deck
 
 Turns an Android tablet without GPS into a car navigation screen. A phone sends its position over Bluetooth, and
-the tablet hands it to [Organic Maps](https://organicmaps.app). Neither app can use the internet.
+the tablet hands it to [Organic Maps](https://organicmaps.app). Neither of these two apps can use the internet. A third one,
+which is optional, plays internet radio and knows nothing about the position.
 
 | Module | What it is | Installed on |
 |---|---|---|
 | `:phone` | sends the position (`app.btgpsdeck.phone`, Android 12 or later) | phone |
 | `:deck` | receives it and feeds Organic Maps (`app.btgpsdeck.deck`, Android 10 or later) | tablet |
+| `:radio` | plays internet radio for the deck (`app.btgpsdeck.radio`, Android 10 or later), optional | tablet |
 | `:core` | shared rules and wire format, pure Kotlin | |
 
 - Design: [`docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md`](docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md)
@@ -18,8 +20,20 @@ the tablet hands it to [Organic Maps](https://organicmaps.app). Neither app can 
 ## Install
 
 Open the latest CI run of a pull request, download `debug-apks`, and install `phone-debug.apk` on the phone and
-`deck-debug.apk` on the tablet. Install a newer build over the old one. Do not uninstall first: that also removes
+`deck-debug.apk` on the tablet, and `radio-debug.apk` too if you want the radio. Install a newer build over the old one. Do not uninstall first: that also removes
 the app's permissions and settings.
+
+## Radio
+
+With `:radio` installed the deck has a "Radyo" with large tiles, unless another radio app was chosen. A few Turkish stations are
+there from the start. Before the drive, search, add, sort and remove stations in the app itself. The list comes from
+[Radio Browser](https://www.radio-browser.info), which counts how often a station is played.
+
+- **It uses mobile data** when the tablet is online through the phone: about 29 MB per hour at 64 kbit/s and 58 MB at 128. The app
+  shows this for each station.
+- **Plain http is allowed in `:radio`, and only there.** Many stations offer nothing else. Whoever runs the network can then see
+  and change what is played. The search itself always uses https.
+- The deck and the radio know each other by their signature, so both have to be signed with the same key.
 
 ## Try the deck without a phone
 
@@ -41,8 +55,8 @@ Needs JDK 17 or later and an Android SDK in `ANDROID_HOME`.
 ./scripts/qa-gate.sh
 ```
 
-This is what CI runs: unit tests, lint, both builds, and a check that no APK has the `INTERNET` permission, Google
-Play services or Firebase.
+This is what CI runs: unit tests, lint, all builds, and a check of the APKs: no `INTERNET` in `:phone` and
+`:deck`, no location and no Bluetooth in `:radio`, and no Google Play services or Firebase in any of them.
 
 After that, CI installs `deck-debug.apk` and the newest Organic Maps on two emulators, Android 10 without and Android 15 with
 Google services, plays the bundled drive, and checks that Organic Maps follows it. With an emulator running and Organic Maps

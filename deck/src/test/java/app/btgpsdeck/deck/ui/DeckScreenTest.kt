@@ -38,6 +38,7 @@ import androidx.test.core.app.ActivityScenario
 import app.btgpsdeck.core.Fix
 import app.btgpsdeck.core.GpsState
 import app.btgpsdeck.core.Light
+import app.btgpsdeck.core.OwnRadio.Trouble
 import app.btgpsdeck.core.SignalState
 import app.btgpsdeck.core.Sun
 import app.btgpsdeck.core.cover.CoverSeed
@@ -100,6 +101,7 @@ private val STATIONS = listOf(
     "İstanbul Üniversitesi Radyosu 93.6", "Açık Radyo", "Joy", "Alem FM", "Slow Türk",
 ).map { Station(it, it) }
 private val KEYS_ONLY = Radio("FM Radyo", Reach.KEYS)
+private val OWN = tuned(5).copy(name = "BT GPS Radyo", isOwn = true, trouble = Trouble.NO_NETWORK)
 private val OPEN_ONLY = Radio("FM Radyo", Reach.OPEN)
 private fun tuned(count: Int) =
     Radio("Transistor", Reach.STATIONS, playing = true, title = "TRT Nağme", stations = STATIONS.take(count), station = "TRT Nağme")
@@ -163,6 +165,11 @@ private val SCENES = listOf(
     Scene("parking") { ParkingScreen(24, it.sun.light) {} },
     deck("nothing-plays", music = Music()),
     deck("long-song", music = named(LONG).copy(starting = true, playing = false)),
+    radio("own-no-network", OWN),
+    radio("own-station-silent", OWN.copy(trouble = Trouble.STATION), LOST),
+    radio("own-refused", OWN.copy(trouble = null, refused = STATIONS[1])),
+    deck("own-radio-no-network", radio = OWN),
+    deck("own-radio-station-silent", radio = OWN.copy(trouble = Trouble.STATION)),
     music("music", SONG),
     music("music-cover", named("Kırmızı", cover = picture(400, 400, 0xFF9A1428), seed = CoverSeed.ofColor(0xFF9A1428.toInt()))),
     music("music-white-cover", named("Beyaz", cover = picture(640, 360, 0xFFFFFFFF), seed = CoverSeed.GREY)),

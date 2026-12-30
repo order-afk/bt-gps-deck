@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "bt-gps-deck"
-include(":core", ":phone", ":deck")
+include(":core", ":phone", ":deck", ":radio")
