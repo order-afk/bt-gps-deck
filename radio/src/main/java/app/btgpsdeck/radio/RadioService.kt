@@ -110,7 +110,10 @@ class RadioService : MediaLibraryService() {
     }
 
     private fun close() {
-        session?.release()
+        session?.let {
+            if (isSessionAdded(it)) removeSession(it)
+            it.release()
+        }
         player?.release()
         session = null
         player = null
@@ -120,7 +123,7 @@ class RadioService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session ?: open()
 
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        if (hasPlayed) super.onUpdateNotification(session, startInForegroundRequired)
+        if (hasPlayed || startInForegroundRequired) super.onUpdateNotification(session, startInForegroundRequired)
     }
 
     /** Media3 would also end it while it waits for the network. */

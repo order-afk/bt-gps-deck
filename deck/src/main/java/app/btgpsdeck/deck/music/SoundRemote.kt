@@ -6,6 +6,7 @@ import android.media.AudioPlaybackConfiguration
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.edit
+import app.btgpsdeck.core.OwnRadio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,7 +60,13 @@ internal class SoundRemote(
         isListening = true
         audio.registerAudioPlaybackCallback(onPlayback, Handler(Looper.getMainLooper()))
         isHeard = audio.activePlaybackConfigurations.isMusicHeard()
-        if (isHeard) whoIsHeard(isNew = false)
+        if (isHeard) {
+            whoIsHeard(isNew = false)
+        } else if (source.value == Source.RADIO && radio.chosen == OwnRadio.PACKAGE) {
+            // The own radio may be on while silent in a tunnel; ask it without switching to music if paused.
+            asking?.cancel()
+            asking = scope.launch { radio.ask() }
+        }
     }
 
     fun stop() {

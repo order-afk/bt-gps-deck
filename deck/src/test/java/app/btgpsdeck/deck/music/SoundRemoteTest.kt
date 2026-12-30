@@ -491,4 +491,60 @@ class SoundRemoteTest {
         sound.chooseRadio(null)
         assertEquals(FOSSIFY to null, sound.music.chosen to sound.radio.radio.value)
     }
+
+    @Test
+    fun `returning to the deck while own radio waits in a tunnel still shows why, without access`() = runTest {
+        installOwn()
+        offersStations()
+        start(radio = OwnRadio.PACKAGE)
+        browse()
+        val worked = async { sound.play(TRT) }
+        runCurrent()
+        val first = linked()
+        ReflectionHelpers.setField(first, "mPackageName", OwnRadio.PACKAGE)
+        tells(first, TRT)
+        tells(first, PlaybackState.STATE_BUFFERING)
+        assertTrue(worked.await())
+
+        // Leave the deck for the map and come back while the radio is silent in a tunnel.
+        sound.stop()
+        fun ownController(state: Int, trouble: Trouble? = null): MediaController {
+            val controller = MediaController(app, fm.token!!)
+            ReflectionHelpers.setField(controller, "mPackageName", OwnRadio.PACKAGE)
+            shadowOf(controller).setPlaybackState(playback(state))
+            shadowOf(controller).setMetadata(
+                MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_MEDIA_ID, TRT.id)
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, TRT.name).build(),
+            )
+            if (trouble != null) {
+                shadowOf(controller).setExtras(Bundle().apply { putString(OwnRadio.TROUBLE, trouble.name) })
+            }
+            return controller
+        }
+        fun withController(controller: MediaController): SoundRemote {
+            fun note(key: KeyEvent) { if (key.action == KeyEvent.ACTION_DOWN) sent += key.keyCode }
+            return SoundRemote(
+                app, backgroundScope, MusicRemote(app, fossify) { _, key -> note(key) },
+                RadioRemote(app, fm, { _, id -> tuned += id }, controllerOf = { controller }) { _, key -> note(key) },
+            )
+        }
+        heard(false)
+        sound = withController(ownController(PlaybackState.STATE_BUFFERING, Trouble.NO_NETWORK))
+        sound.start()
+        runCurrent()
+        assertEquals(Source.RADIO, sound.source.value)
+        assertEquals(true, radio.playing)
+        assertEquals(TRT.name, radio.title)
+        assertEquals(Trouble.NO_NETWORK, radio.trouble)
+
+        // When paused and silent, returning to the deck keeps the radio's place and does not hold the link.
+        sound.stop()
+        val releasedBefore = fm.released
+        sound = withController(ownController(PlaybackState.STATE_PAUSED))
+        sound.start()
+        runCurrent()
+        assertEquals(Source.RADIO, sound.source.value)
+        assertTrue(fm.released > releasedBefore)
+    }
 }
+

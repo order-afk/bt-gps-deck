@@ -68,6 +68,7 @@ internal class AndroidPlayerWaker(private val context: Context) : PlayerWaker {
         release()
         val service = serviceOf(packageName) ?: return null
         return suspendCancellableCoroutine { answer ->
+            answer.invokeOnCancellation { release() }
             val callback = object : MediaBrowser.ConnectionCallback() {
                 override fun onConnected() {
                     if (answer.isActive) answer.resume(browser?.sessionToken)

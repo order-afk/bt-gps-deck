@@ -42,6 +42,7 @@ class RadioServiceTest {
     private val internet = FakeInternet()
     private lateinit var service: ServiceController<RadioService>
     private lateinit var session: MediaLibrarySession
+    private var destroyed = false
     private val player: Player get() = session.player
     private val trouble get() = session.sessionExtras.getString(OwnRadio.TROUBLE)
 
@@ -55,13 +56,14 @@ class RadioServiceTest {
         RadioService.streamOf = { stream }
         RadioService.internetOf = { internet }
         service = Robolectric.buildService(RadioService::class.java).create()
+        destroyed = false
         session = service.get().onGetSession(somebody)
         pass(0)
     }
 
     @After
     fun tearDown() {
-        service.destroy()
+        if (!destroyed) service.destroy()
         RadioService.streamOf = { ExoStream(it) }
     }
 
@@ -239,4 +241,35 @@ class RadioServiceTest {
         assertFalse(app.isOurs(20_002))
         assertFalse("nobody", app.isOurs(20_003))
     }
+
+    @Test
+    fun `reconnecting after the idle stop does not clash with the old session`() {
+        service.destroy()
+        destroyed = true
+        val fresh = Robolectric.buildService(RadioService::class.java).create()
+        try {
+            val browser = Intent(android.service.media.MediaBrowserService.SERVICE_INTERFACE)
+            assertTrue(fresh.get().onBind(browser) != null)
+            assertEquals(1, fresh.get().sessions.size)
+            pass(45)
+            assertTrue(shadowOf(fresh.get()).isStoppedBySelf)
+            assertTrue("old session was removed immediately", fresh.get().sessions.isEmpty())
+            assertTrue("a new connection gets a fresh session", fresh.get().onBind(browser) != null)
+            assertEquals(1, fresh.get().sessions.size)
+        } finally {
+            fresh.destroy()
+        }
+    }
+
+    @Test
+    fun `station switch that is denied audio focus keeps the current station`() {
+        tune(A)
+        hear()
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        player.seekToNext()
+        pass(0)
+        assertEquals(A, stream.open.single().station)
+        assertEquals(A.id, player.currentMediaItem?.mediaId)
+    }
 }
+

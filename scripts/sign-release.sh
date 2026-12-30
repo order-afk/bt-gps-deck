@@ -34,25 +34,37 @@ certificate() { # of the key in a keystore
 # The debug key is public. An app signed with it could be replaced by anybody.
 debug="$(KEYSTORE_PASSWORD=android certificate keystore/debug.keystore androiddebugkey | fingerprint)"
 ours="$(certificate "$keystore" "$alias" | fingerprint)"
+: "${ours:?could not read certificate fingerprint}"
 if [[ "$ours" == "$debug" ]]; then
     echo "This is the debug key. It must never sign a release." >&2
     exit 1
 fi
 
 version="$(sed -n 's/^app\.versionName=//p' gradle.properties)"
-mkdir -p "$out"
+: "${version:?app.versionName is missing in gradle.properties}"
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+apks=()
 for app in phone deck radio; do
-    apk="$out/bt-gps-$app-$version.apk"
+    name="bt-gps-$app-$version.apk"
+    apk="$stage/$name"
     "$tools/zipalign" -f -P 16 4 "$app/build/outputs/apk/release/$app-release-unsigned.apk" "$apk"
     "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$alias" \
         --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false "$apk"
+    "$tools/zipalign" -c -P 16 4 "$apk"
     # The deck knows its radio by the key, so all three have to have exactly this one.
     signers="$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^.*certificate SHA-256 digest: //p' | sort -u)"
     if [[ "$signers" != "$ours" ]]; then
         echo "$apk is signed by \"$signers\" and not by $ours" >&2
         exit 1
     fi
-    echo "$apk"
+    apks+=("$name")
 done
-(cd "$out" && sha256sum ./*.apk > SHA256SUMS)
+(cd "$stage" && sha256sum "${apks[@]}" > SHA256SUMS)
+mkdir -p "$out"
+rm -f "$out"/bt-gps-*.apk "$out/SHA256SUMS"
+mv "$stage"/* "$out/"
+for name in "${apks[@]}"; do
+    echo "$out/$name"
+done
 echo "Signed with the key $ours"

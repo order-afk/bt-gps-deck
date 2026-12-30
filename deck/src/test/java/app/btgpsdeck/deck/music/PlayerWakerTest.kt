@@ -103,4 +103,15 @@ class PlayerWakerTest {
         assertNull(token.await())
         waker.release()
     }
+
+    @Test
+    fun `cancelling connect releases the browser connection`() = runTest {
+        install()
+        val connecting = launch { waker.connect(app.packageName) }
+        runCurrent()
+        connecting.cancel()
+        settle()
+        assertEquals(0, shadowOf(app).boundServiceConnections.size)
+    }
 }
+

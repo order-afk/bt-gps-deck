@@ -67,14 +67,17 @@ class Sender(
     private val log: (String) -> Unit,
 ) {
     private var listenUntilMs = 0L
+    private var stopping = false
     private val mutableConnected = MutableStateFlow(false)
 
     /** A tablet is on the line. */
     val connected: StateFlow<Boolean> = mutableConnected.asStateFlow()
 
-    /** There was a new sign of the tablet, so a call may come. */
-    fun keepListening() {
+    /** There was a new sign of the tablet, so a call may come. False: this run is already ending. */
+    fun keepListening(): Boolean {
+        if (stopping) return false
         listenUntilMs = elapsedMs() + LISTEN_MS
+        return true
     }
 
     /** Returns when the tablet is gone, with the GPS off and everything closed. */
@@ -86,6 +89,7 @@ class Sender(
             calls().transformLatest { tablet ->
                 if (tablet != null) serve(tablet)
                 waitForNextCall()
+                stopping = true
                 emit(Unit)
             }.first()
             log("no tablet, going to sleep")
@@ -94,6 +98,7 @@ class Sender(
         } catch (e: SecurityException) {
             log("cannot listen: $e")
         } finally {
+            stopping = true
             gps.stop()
             listener.close()
         }
