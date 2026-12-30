@@ -125,4 +125,4 @@ internal suspend fun installedApps(context: Context, blocking: CoroutineDispatch
 ### Task 6: Documents and gate
 
 - [x] `DEVICE_CHECKLIST.md`: new names and places of things, the new screens, the log line. The older design points to this one.
-- [ ] One review of the branch, `./scripts/qa-gate.sh` once, pull request with the debug APKs.
+- [x] One review of the branch by its author, `./scripts/qa-gate.sh` once, pull request with the debug APKs.
