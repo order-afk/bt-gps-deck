@@ -1,0 +1,152 @@
+# Horizon: a new look and a car home screen for the deck
+
+Date: 2026-12-30. **Status: waiting for Emir's approval.** He picked the direction "Ufuk" (Horizon) in chat. Items marked
+**[call]** were decided while writing this down and can still be changed.
+
+Drawings: https://claude.ai/artifact/9gQg6Xn5hm98jBS4LNLPCe (private to Emir). The approved ones are also below.
+
+## Why
+
+Emir asked for a UI and UX that takes inspiration from his apps Prosona and Etona, is original and modern, and makes the
+tablet feel like a modern Android Auto in the car. The screen of Phase 3 works, but it only shows a speed and a few
+buttons. Leaving the map, changing the music or opening another app still needs Android's own small buttons.
+
+## Goals
+
+- Everything the driver needs in the car is one or two taps away, and the tablet never has to be left for Android's own
+  home screen.
+- The state of the position is understood without reading.
+- It is recognisably from the same hand as Prosona and Etona, and looks like neither.
+
+## Not goals
+
+- Our own map, music player, phone calls, weather or traffic.
+- The `INTERNET` permission. It stays out.
+- Any change to the bridge, the phone app, or the rules for age, parking and heat.
+
+It has failed if the driver looks at it longer than before, if a pretty sky makes an old position look fine, or if the
+deck slows Organic Maps down.
+
+## Approaches
+
+| | Trade-off | Result |
+|---|---|---|
+| **Horizon** | Information in the sky, touch on the ground. The sky follows the sun, and fog covers it when the position cannot be trusted. Needs its own drawing code. | **Picked by Emir** |
+| Covers | Every place is a cover with its own color and letter. Closest to Prosona. Room for three covers only. | Its covers are used inside Horizon |
+| Four corners | Easiest to hit without looking. Room for one place only, and no room for messages. | Not picked |
+
+## The look
+
+![Day, low sun, night, lost signal](horizon/home.png)
+
+- **You look at the sky and touch the ground.** Of 800 px in height the sky takes 512 and the ground 288. On the home
+  screen nothing in the sky is a button.
+- **From Prosona:** color comes from the content, areas of flat color without rounded corners, covers with one huge letter,
+  the typeface Hanken Grotesk. **From Etona:** the painted landscape and very high contrast.
+- Hanken Grotesk (SIL OFL) replaces Overpass. It is the same file that Prosona ships.
+- **Sizes follow the height of the screen, not dp and font size [call].** The density of the T8 is unknown, and this screen
+  is made for one tablet. On the screens for driving, text is at least 28 px of 800 and what matters 36 px. Buttons are at
+  least 120 px, about 16 mm, and never under 56 dp. The setup and the form for places keep following the font size.
+- Text has a contrast of at least 7:1. A unit test checks every pair.
+- Full screen: Android's bars are hidden and come back with a swipe from the edge. The deck shows its own clock.
+- Nothing moves. The landscape is vector shapes, drawn again only when something changes.
+
+### Sky
+
+| Sky | When |
+|---|---|
+| Day | the sun is 8° or more above the horizon **[call]** |
+| Low sun, morning and evening | between 8° above and 4° below **[call]** |
+| Night | lower than that, with a moon |
+
+The height comes from the formula in `Daylight.kt`. Once a minute the sun moves to where it really is, inside a strip where
+it never gets behind the speed or the clock. Without a position the area of the last drive counts, as today.
+
+### Fog
+
+| State | What the driver sees |
+|---|---|
+| Live | clear view, "Canlı" |
+| 3 to 8 s old | the far mountains disappear, yellow plate "Konum gecikiyor", the speed stays |
+| Lost, or tablet or phone at fault | fog, no sun, no speed, yellow plate with the reason and what to do |
+| Still looking for the phone, waiting for the first position | fog without the plate: nothing is wrong yet |
+| Bridge ended | fog, "Bağlantı kapalı", and the map block becomes "Bağlan" |
+
+The colors of the ground go grey with the fog. Yellow then belongs to the warning alone.
+
+### Ground
+
+`Harita` 430, two places 200 each, music 330, `Tümü` 120, of 1280 px. One place takes both slots, and without any place the
+slot is "Yer ekle". The first two places in the saved order are shown, the others are in "Tümü".
+
+A place gets one of six colors when it is saved and keeps it **[call]**. Places that exist already get theirs in order.
+
+When a setting is missing, "Tümü" turns yellow and says how many. When the battery is too hot, a yellow plate with the
+temperature comes up under the clock. Otherwise the temperature and the name of the phone are in the setup only.
+
+## The other screens
+
+![Power gone, over the map, music, everything](horizon/more.png)
+
+### Parking
+
+The countdown of today, with one button as wide as the screen: "Açık kalsın".
+
+### Buttons over the map
+
+- Two buttons while the bridge runs and the deck is not in front: home, and play or pause. Each 144 x 128 px.
+- At the bottom, 116 px from the right edge. The layouts of Organic Maps (`e3a3e1f`) leave this spot free: while guiding, its
+  panel takes 360 dp on the left. Otherwise its bottom row takes 300 dp in the middle. Zoom and position are at the right
+  edge.
+- They need "display over other apps". Without it nothing is shown, and everything else works. They go away with the bridge.
+- When the signal is lost, the home button shows a warning sign, next to the message that exists already.
+
+### Music
+
+**It controls what plays on the tablet, and plays nothing itself.** That works with every MP3 player, and also with
+audiobooks.
+
+- The buttons are media keys, which need no permission.
+- Title, artist, cover and progress need "notification access". Android offers no smaller permission for this. The app does
+  not read notifications, and the setup says so. Without it the block says "Müzik" and the buttons still work.
+- The color comes from the cover with Prosona's own rule, ported to `:core` (same author, same license). Without a cover the
+  screen draws one with the first letter.
+- Two tall bars, as on Prosona's listening screen. Volume needs no permission. Brightness needs "change system settings", and
+  without it that bar is not there.
+- When nothing plays and nothing can be resumed, the block opens the list of apps.
+
+### Everything ("Tümü")
+
+Home, all places, "Yer ekle", music, apps, setup, tablet settings. More than three places make the page scroll, with half a
+row visible at the edge as the sign for it. "Uygulamalar" lists every app that can be opened, so the deck can be the home app
+without locking anybody in.
+
+## Constraints that stay
+
+`CLAUDE.md` applies in full. The ones that matter most here: no `INTERNET`, API 29, 2 GB RAM and at most 80 MB for the deck,
+no position older than 8 s, nothing outlives the drive.
+
+New permissions: `SYSTEM_ALERT_WINDOW` and `WRITE_SETTINGS`, and a notification listener. All three are optional and are
+asked for in the setup, each with a line on what it is for.
+
+## Not proven until tried
+
+1. Android 10 refuses notification access on tablets that are marked as low on memory, and "display over other apps" on the
+   Go edition. Whether the T8 is one of them is unknown. The first build writes this and the screen density to the log.
+2. EMUI may hide or take back "display over other apps".
+3. Organic Maps stays smooth with the two buttons above it.
+
+If 1 or 2 fails, the deck loses the title and the cover, or the buttons over the map. Nothing else depends on them.
+
+## Order of work
+
+Each step is a pull request of its own and can be used in the car **[call]**.
+
+1. Look, sky, fog, ground, parking, "Tümü" with the list of apps, and the log lines from above.
+2. Music.
+3. Buttons over the map.
+
+## Left to the builder
+
+How the landscape is drawn, how the state maps to a sky, file structure, and the exact shapes and colors within the rules
+above.
