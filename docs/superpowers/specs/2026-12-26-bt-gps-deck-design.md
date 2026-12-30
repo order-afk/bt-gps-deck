@@ -118,6 +118,9 @@ As built in Phase 3. The left column says how things stand, the right one where 
   has cancelled the countdown. The second rule is there because Organic Maps keeps the screen on by itself.
 - When the bridge has ended, a message stays, as the map may still be in front. It makes a sound only if the car
   moved after the power went: then the power failed on the road.
+- When the power returns with the map in front, the bridge stays off until the deck is opened once. Decided by Emir on
+  2026-12-30: Organic Maps has to be opened again anyway, and an automatic start would run the phone's GPS whenever the
+  tablet charges at home.
 - On the charger the deck keeps the screen on, while it looks for the phone for 2 min at most.
 - Turkish UI, all text in string resources. **[call]**
 - The deck can be chosen as the tablet's home app, so it is on screen when the tablet wakes. **[call]**
