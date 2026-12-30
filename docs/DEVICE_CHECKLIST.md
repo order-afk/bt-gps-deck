@@ -103,6 +103,22 @@ Wait for "Canlı" before each of them.
       sleep. With the map in front, "Harita artık konum almıyor" stays as a message.
 - [ ] Plug it in with the deck in front: it connects without a tap.
 
+### Buttons over the map (optional)
+
+- [ ] "Tümü" > "Kurulum" > "Düğmelere izin ver" opens the page where BT GPS Tablet may be shown over other apps. Allow it, go
+      back: the setup says "✓ Harita üstündeki düğmeler".
+- [ ] "Harita": two buttons at the bottom right. They cover none of the buttons of Organic Maps, neither with the plain map nor
+      while it guides. Take a picture of both.
+- [ ] The left one leads to the home screen, also when the deck was left on "Kurulum". On the deck the two buttons are gone.
+- [ ] The right one pauses and resumes the music, and the map stays in front. With no player running it says "Müzik başlamadı"
+      after some seconds.
+- [ ] Location off on the phone: with the message "Sinyal kayboldu" the left button becomes a warning sign. On again: it
+      goes back.
+- [ ] The map moves and zooms as smoothly as before. If not, compare once with the permission taken away.
+- [ ] Unplug and let the countdown run out: the buttons are gone from the map.
+- [ ] Still allowed after a restart of the tablet and on the next day. If not, send the line `tablet:` of the log. Android may
+      list its own silent message that the app is shown over others. That is normal.
+
 ### Home app (optional)
 
 - [ ] "Kurulum" > "Ana ekranı seç" opens a page where BT GPS Tablet can be chosen. Note its name. If EMUI does not offer it,

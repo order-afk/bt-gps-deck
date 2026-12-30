@@ -62,6 +62,7 @@ class DeckLinkService : Service() {
     private lateinit var wakeLock: PowerManager.WakeLock
     private lateinit var sink: MockGpsSink
     private lateinit var alerts: Alerts
+    private lateinit var mapButtons: MapButtonsWindow
 
     private var source: PositionSource? = null
     private var bridge: Bridge? = null
@@ -93,6 +94,8 @@ class DeckLinkService : Service() {
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         plugged = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         alerts = Alerts(this)
+        mapButtons = MapButtonsWindow(this, scope)
+        scope.launch { deckVisible.collect { arrangeMapButtons() } }
         registerReceiver(events, events.filter)
         getSystemService(AppOpsManager::class.java)
             .startWatchingMode(AppOpsManager.OPSTR_MOCK_LOCATION, packageName, onMockLocationChoice)
@@ -137,6 +140,7 @@ class DeckLinkService : Service() {
         log("service ends")
         unregisterReceiver(events)
         getSystemService(AppOpsManager::class.java).stopWatchingMode(onMockLocationChoice)
+        mapButtons.show(false)
         scope.cancel()
         alerts.close()
         sink.close()
@@ -173,6 +177,8 @@ class DeckLinkService : Service() {
         park.onCancel()
     }
 
+    private fun arrangeMapButtons() = mapButtons.show(bridge != null && screenOn && !deckVisible.value)
+
     /** Looks at power and screen again. Everything that keeps running on a parked car's battery ends in here. */
     private fun checkDriveEnd() {
         park.onPower(plugged, SystemClock.elapsedRealtime())
@@ -191,6 +197,7 @@ class DeckLinkService : Service() {
             idleJob = limitMs?.let { scope.launch { endAfter(it) } }
         }
         mutableTablet.value = mutableTablet.value.copy(plugged = plugged)
+        arrangeMapButtons()
     }
 
     private suspend fun endAfter(limitMs: Long) {
@@ -308,6 +315,9 @@ class DeckLinkService : Service() {
 
         private val mutableTablet = MutableStateFlow(TabletState())
         val tablet: StateFlow<TabletState> = mutableTablet.asStateFlow()
+
+        /** Whether the deck itself can be seen. The buttons over the map are for all the other time. */
+        internal val deckVisible = MutableStateFlow(false)
 
         private const val ACTION_KEEP_ON = "app.btgpsdeck.deck.KEEP_ON"
 

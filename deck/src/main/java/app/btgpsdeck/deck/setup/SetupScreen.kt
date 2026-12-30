@@ -36,8 +36,9 @@ fun nameOf(item: SetupItem, context: Context): String = context.getString(help(i
 
 /**
  * Every setting as done or missing. [turkishVoice] is null until the speech engine has answered. [phone] is the name of
- * the chosen one, and [degrees] the temperature of the battery while the bridge runs. [mayNameSongs] and
- * [maySetBrightness] are optional, and so never missing. [player] is the chosen music app, if there is one. [done] is null while there is nothing to go back to.
+ * the chosen one, and [degrees] the temperature of the battery while the bridge runs. [mayNameSongs], [maySetBrightness]
+ * and [mayCoverMap] are optional, and so never missing. [player] is the chosen music app, if there is one. [done] is null
+ * while there is nothing to go back to.
  */
 @Composable
 internal fun SetupScreen(
@@ -47,6 +48,7 @@ internal fun SetupScreen(
     degrees: Int?,
     mayNameSongs: Boolean,
     maySetBrightness: Boolean,
+    mayCoverMap: Boolean,
     player: String?,
     open: (Intent) -> Unit,
     choosePhone: () -> Unit,
@@ -55,6 +57,7 @@ internal fun SetupScreen(
     done: (() -> Unit)?,
 ) {
     val context = LocalContext.current
+    val thisApp = Uri.fromParts("package", context.packageName, null)
     Label(stringResource(R.string.setup), size = 32.sp)
     if (done != null) BigButton(stringResource(R.string.done), onClick = done)
     for (item in SetupItem.entries) {
@@ -95,8 +98,16 @@ internal fun SetupScreen(
     } else {
         Label(stringResource(R.string.setup_brightness_help))
         BigButton(stringResource(R.string.setup_brightness_button)) {
-            open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, thisApp))
         }
+    }
+
+    Label(stringResource(R.string.setup_buttons_title), size = 24.sp)
+    if (mayCoverMap) {
+        Label(stringResource(R.string.item_done, stringResource(R.string.setup_buttons)))
+    } else {
+        Label(stringResource(R.string.setup_buttons_help))
+        BigButton(stringResource(R.string.setup_buttons_button)) { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, thisApp)) }
     }
 
     Label(stringResource(R.string.setup_home), size = 24.sp)

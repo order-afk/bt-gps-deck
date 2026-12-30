@@ -95,7 +95,7 @@ The countdown of today, with one button as wide as the screen: "Açık kalsın".
 ### Buttons over the map
 
 - Two buttons while the bridge runs and the deck is not in front: home, and play or pause. Each 144 x 128 px.
-- At the bottom, 116 px from the right edge. The layouts of Organic Maps (`e3a3e1f`) leave this spot free: while guiding, its
+- At the bottom, 116 px from the right edge (105 as built, see step 3). The layouts of Organic Maps (`e3a3e1f`) leave this spot free: while guiding, its
   panel takes 360 dp on the left. Otherwise its bottom row takes 300 dp in the middle. Zoom and position are at the right
   edge.
 - They need "display over other apps". Without it nothing is shown, and everything else works. They go away with the bridge.
@@ -192,6 +192,24 @@ All of it is **[call]**.
   message comes while the deck is in front, so the driver would not see it otherwise.
 - At night covers are dimmed. The large bars and letters are dimmer than words.
 - "Tümü" has one more button, so with three places both rows are full, and from four on it scrolls.
+
+## As built in step 3
+
+![By day, in low sun and at night, with and without a position. The white circles stand for buttons of Organic Maps](../../screenshots/horizon-3.png)
+
+- **105 px from the edge, not 116 [call].** The T8 keeps Android's bar at the side, so the map has 1224 px and not the 1280 of
+  the drawing. At 116 only 7 px would be left next to the menu of Organic Maps, now it is about 20 on both sides. The numbers
+  are in the [plan](../plans/2026-12-30-horizon-3-map-buttons.md).
+- They are over every app, not only over the map, as the design says "while the deck is not in front". They are gone while the
+  screen is off.
+- **The sign on the home button means: the map gets no position now [call].** So it is also there at the beginning of a drive,
+  until the first position comes, and when the fault is the tablet's own. A position that is only late (3 to 8 s) shows no
+  sign, as the map still goes by it.
+- **Play that gets no answer is only a message [call].** On the deck the list of apps opens then. Over the map that would hide
+  the directions a few seconds after the tap.
+- The home button always leads to the home screen, also when the deck was left on another one.
+- The line `tablet:` of the log now ends with `over other apps: true` or `false`. If EMUI takes the permission back, it is seen
+  there.
 
 ## Left to the builder
 
