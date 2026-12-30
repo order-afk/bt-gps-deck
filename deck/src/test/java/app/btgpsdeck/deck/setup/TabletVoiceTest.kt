@@ -19,12 +19,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowTextToSpeech
 import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-class TurkishVoiceTest {
+@Config(qualifiers = "tr")
+class TabletVoiceTest {
     private val turkish = Locale.forLanguageTag("tr")
 
     private fun voice(language: String, online: Boolean = false, vararg features: String) = ShadowTextToSpeech.addVoice(
@@ -33,7 +35,7 @@ class TurkishVoiceTest {
 
     /** Asks, lets the engine report [status], and checks that nothing keeps the engine alive afterwards. */
     private fun TestScope.ask(status: Int? = TextToSpeech.SUCCESS): Boolean {
-        val answer = async { hasTurkishVoice(RuntimeEnvironment.getApplication(), StandardTestDispatcher(testScheduler)) }
+        val answer = async { hasVoice(RuntimeEnvironment.getApplication(), StandardTestDispatcher(testScheduler)) }
         runCurrent()
         val engine = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
         status?.let(engine.onInitListener::onInit)
@@ -75,6 +77,17 @@ class TurkishVoiceTest {
     @Test
     fun `engine that cannot list its voices is believed`() = runTest {
         ShadowTextToSpeech.addLanguageAvailability(turkish)
+        assertTrue(ask())
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `voice of the tablet's language counts, and no other`() = runTest {
+        ShadowTextToSpeech.addLanguageAvailability(Locale.forLanguageTag("de"))
+        ShadowTextToSpeech.addLanguageAvailability(turkish)
+        voice("tr-TR")
+        assertFalse("Turkish on a German tablet", ask())
+        voice("de-DE")
         assertTrue(ask())
     }
 

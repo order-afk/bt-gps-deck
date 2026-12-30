@@ -14,6 +14,7 @@ import android.companion.CompanionDeviceManager
 import android.content.Intent
 import android.content.IntentSender
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -49,6 +50,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.btgpsdeck.core.Maker
+import app.btgpsdeck.core.makerOf
 
 /** Walks through the one-time setup. After that nobody has to open this app again. */
 class MainActivity : ComponentActivity() {
@@ -154,12 +157,29 @@ class MainActivity : ComponentActivity() {
         if (!setup.battery) BigButton(stringResource(R.string.step_battery), ::askForBattery)
         if (setup.bluetooth && (choosing || !setup.tablet)) ChooseTablet()
 
-        Label(stringResource(R.string.autostart))
-        BigButton(stringResource(R.string.open_app_info)) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()))
-        }
+        KeepAlive()
         if (setup.tablet && !choosing) BigButton(stringResource(R.string.change_tablet)) { choosing = true }
         BigButton(stringResource(R.string.share_log), ::shareLog)
+    }
+
+    /** What the app cannot read or ask for itself, in the words of the phone's maker. */
+    @Composable
+    private fun KeepAlive() {
+        val maker = makerOf(Build.MANUFACTURER, Build.BRAND)
+        val help = when (maker) {
+            Maker.HUAWEI -> R.string.keep_alive_huawei
+            Maker.SAMSUNG -> R.string.keep_alive_samsung
+            Maker.XIAOMI -> R.string.keep_alive_xiaomi
+            Maker.LENOVO -> R.string.keep_alive_lenovo
+            Maker.OTHER -> R.string.keep_alive_other
+        }
+        Label(stringResource(help))
+        BigButton(stringResource(if (maker.onAppPage) R.string.open_app_info else R.string.open_settings)) {
+            startActivity(
+                if (maker.onAppPage) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri())
+                else Intent(Settings.ACTION_SETTINGS),
+            )
+        }
     }
 
     @SuppressLint("MissingPermission") // Only shown when mayUseBluetooth.

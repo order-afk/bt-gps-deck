@@ -35,6 +35,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
+import app.btgpsdeck.deck.R
 import app.btgpsdeck.core.Fix
 import app.btgpsdeck.core.GpsState
 import app.btgpsdeck.core.Light
@@ -253,8 +254,17 @@ class DeckScreenTest {
     @Config(sdk = [29], qualifiers = "w731dp-h411dp-land-hdpi")
     fun `everything has its place on a small screen`() = check("small")
 
+    /** Every scene in both languages of the app, as the words are not equally long. */
     private fun check(size: String) {
-        show()
+        for (language in listOf("en", "tr")) {
+            RuntimeEnvironment.setQualifiers("+$language")
+            show()
+            checkScenes("$language-$size")
+            activity.finish()
+        }
+    }
+
+    private fun checkScenes(size: String) {
         for ((light, sun) in SUNS) for (next in SCENES) {
             compose.runOnUiThread {
                 scene = next
@@ -270,8 +280,8 @@ class DeckScreenTest {
 
     /** What is above the buttons ends as far from them as it begins from the top. */
     private fun checkMusicFillsTheScreen(name: String) {
-        val volume = compose.onNodeWithContentDescription("Ses").fetchSemanticsNode().boundsInRoot
-        val buttons = compose.onNodeWithText("Geri").fetchSemanticsNode().boundsInRoot
+        val volume = compose.onNodeWithContentDescription(activity.getString(R.string.volume)).fetchSemanticsNode().boundsInRoot
+        val buttons = compose.onNodeWithText(activity.getString(R.string.previous_song)).fetchSemanticsNode().boundsInRoot
         val gap = buttons.top - volume.bottom
         assertTrue("$name: empty strip of ${gap - volume.top}", gap <= volume.top + 2)
     }
@@ -335,9 +345,9 @@ class DeckScreenTest {
         compose.onNodeWithText("--").assertExists()
         for (page in listOf(deck("lost", LOST), everything("lost", LOST, PLACES, emptySet()))) {
             compose.runOnUiThread { scene = page }
-            compose.onNodeWithText("Sinyal kayboldu").assertExists()
+            compose.onNodeWithText(activity.getString(R.string.signal_lost)).assertExists()
             compose.onNodeWithText("--").assertDoesNotExist()
-            compose.onNodeWithText("km/sa").assertDoesNotExist()
+            compose.onNodeWithText(activity.getString(R.string.speed_unit)).assertDoesNotExist()
         }
     }
 
@@ -351,7 +361,7 @@ class DeckScreenTest {
         compose.runOnUiThread {
             scene = Scene("move") { MusicScreen(song, Bars(0.6f, 0.8f, {}, {}), outlook(LIVE, false), it.sun.light, actions) }
         }
-        val bar = compose.onNodeWithContentDescription("Şarkının yeri")
+        val bar = compose.onNodeWithContentDescription(activity.getString(R.string.song_position))
         fun shows(time: String) = compose.onNodeWithText("$time / 3.30").assertExists()
         shows("1.12")
         bar.performTouchInput { down(center) }
@@ -384,9 +394,9 @@ class DeckScreenTest {
     @Test
     fun `map gives way to connecting when the bridge has ended`() {
         show()
-        compose.onNodeWithText("Harita").assertExists()
+        compose.onNodeWithText(activity.getString(R.string.open_map)).assertExists()
         compose.runOnUiThread { scene = deck("stopped", DeckState()) }
-        compose.onNodeWithText("Bağlan").assertExists()
-        compose.onNodeWithText("Harita").assertDoesNotExist()
+        compose.onNodeWithText(activity.getString(R.string.connect)).assertExists()
+        compose.onNodeWithText(activity.getString(R.string.open_map)).assertDoesNotExist()
     }
 }

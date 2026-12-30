@@ -11,20 +11,19 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
-import java.util.Locale
 
 /** Sharp enough for the list, and small enough for a tablet with many apps and little memory. */
 private const val ICON_PIXELS = 96
 
 internal class InstalledApp(val name: String, val component: ComponentName, val icon: ImageBitmap)
 
-/** Every app that a home screen would show, in the order of the Turkish alphabet, and without this one. */
+/** Every app that a home screen would show, in the order of the alphabet of the tablet's language, and without this one. */
 internal suspend fun installedApps(
     context: Context, blocking: CoroutineDispatcher = Dispatchers.IO,
 ): List<InstalledApp> = withContext(blocking) {
     val packages = context.packageManager
     val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val alphabet = Collator.getInstance(Locale.forLanguageTag("tr"))
+    val alphabet = Collator.getInstance(context.resources.configuration.locales[0])
     packages.queryIntentActivities(launcher, 0)
         .filter { it.activityInfo.packageName != context.packageName }
         .map { it.toApp(it.loadLabel(packages).toString(), it.loadIcon(packages).toBitmap(ICON_PIXELS, ICON_PIXELS).asImageBitmap()) }

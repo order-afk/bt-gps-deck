@@ -15,7 +15,7 @@ import app.btgpsdeck.deck.DeckLinkService
 import app.btgpsdeck.deck.SetupItem
 import app.btgpsdeck.deck.places.OrganicMaps
 
-/** Everything that can be read at once. [SetupItem.TURKISH_VOICE] never shows up here: see [hasTurkishVoice]. */
+/** Everything that can be read at once. [SetupItem.VOICE] never shows up here: see [hasVoice]. */
 fun missingSettings(context: Context): Set<SetupItem> {
     val source = DeckLinkService.findSource(context)
     return buildSet {
@@ -51,7 +51,7 @@ fun settingsPage(item: SetupItem, context: Context): Intent? = when (item) {
         },
     )
     SetupItem.ORGANIC_MAPS -> webPage("https://organicmaps.app/")
-    SetupItem.TURKISH_VOICE -> Intent("com.android.settings.TTS_SETTINGS") // Organic Maps opens the same one.
+    SetupItem.VOICE -> Intent("com.android.settings.TTS_SETTINGS") // Organic Maps opens the same one.
     SetupItem.BATTERY_EXEMPTION -> Intent(
         Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null),
     )

@@ -74,7 +74,7 @@ import app.btgpsdeck.deck.places.OrganicMaps
 import app.btgpsdeck.deck.places.PlacesScreen
 import app.btgpsdeck.deck.places.SavedPlaces
 import app.btgpsdeck.deck.setup.SetupScreen
-import app.btgpsdeck.deck.setup.hasTurkishVoice
+import app.btgpsdeck.deck.setup.hasVoice
 import app.btgpsdeck.deck.setup.missingSettings
 import app.btgpsdeck.deck.setup.settingsPage
 import app.btgpsdeck.deck.ui.Bars
@@ -404,7 +404,7 @@ class MainActivity : ComponentActivity() {
                 val voice by produceState<Boolean?>(null, visit) {
                     // Loading the speech engine takes a while, so not after every look.
                     value = null
-                    value = hasTurkishVoice(this@MainActivity)
+                    value = hasVoice(this@MainActivity)
                 }
                 val tablet by DeckLinkService.tablet.collectAsState()
                 SetupScreen(

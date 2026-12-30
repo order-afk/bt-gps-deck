@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
@@ -25,6 +26,7 @@ class InstalledAppsTest {
     }
 
     @Test
+    @Config(qualifiers = "tr")
     fun `lists what a home screen shows, in Turkish order and without the deck itself`() = runTest {
         for (name in listOf("Zil", "Çalar saat", "Sözlük", "Şarkılar", "ısı", "İşler", "Cüzdan", "Dosyalar")) install(name)
         install("Klavye", category = Intent.CATEGORY_DEFAULT)

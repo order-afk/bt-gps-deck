@@ -121,8 +121,8 @@ def check(deck_apk, maps_apk):
         shell(f"pm grant {MAPS} android.permission.ACCESS_{precision}_LOCATION")
 
     shell(f"am start -n {DECK}/.replay.ReplayActivity")
-    wait_for("the deck is live", 60, lambda: find(text="^Canlı$"))
-    tap(wait_for("the deck has its map button", 10, lambda: find(text="^Harita$")))
+    wait_for("the deck is live", 60, lambda: find(text="^Live$"))
+    tap(wait_for("the deck has its map button", 10, lambda: find(text="^Map$")))
     tap(wait_for("Organic Maps asks for the map of the world", 60, lambda: find(resource_id="btn_download_resources")))
     wait_for("Organic Maps shows a map", 180, lambda: find(resource_id="my_position"))
     # It then loads the region by itself, and covers the middle of the map until that is done.

@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.companion.CompanionDeviceManager
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -25,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowBuild
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
@@ -53,6 +55,16 @@ class MainActivityTest {
             text(R.string.step_bluetooth).assertDoesNotExist()
             text(R.string.step_location).assertDoesNotExist()
             text(R.string.step_background).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `phone's maker decides what is said about background kills, and where the button leads`() {
+        ShadowBuild.setManufacturer("Xiaomi")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            text(R.string.keep_alive_xiaomi).performScrollTo().assertIsDisplayed()
+            text(R.string.open_app_info).performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(app).nextStartedActivity.action)
         }
     }
 

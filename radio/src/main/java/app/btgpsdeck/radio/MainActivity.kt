@@ -2,7 +2,9 @@ package app.btgpsdeck.radio
 
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,6 +18,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import app.btgpsdeck.core.Maker
 import app.btgpsdeck.core.OwnRadio
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Job
@@ -49,6 +52,7 @@ class MainActivity : ComponentActivity() {
                     play = { station -> command { it.setMediaItem(MediaItem.Builder().setMediaId(station.id).build()); it.play() } },
                     toggle = { command { if (it.playWhenReady) it.pause() else it.play() } },
                     shareLog = ::shareLog,
+                    openSettings = ::openSettings,
                 ),
             )
         }
@@ -124,6 +128,11 @@ class MainActivity : ComponentActivity() {
             controller.sessionExtras.getString(OwnRadio.TROUBLE),
         )
     }
+
+    private fun openSettings(maker: Maker) = startActivity(
+        if (maker.onAppPage) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        else Intent(Settings.ACTION_SETTINGS),
+    )
 
     private fun shareLog() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, eventLog().read())

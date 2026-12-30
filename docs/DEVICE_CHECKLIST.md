@@ -28,6 +28,9 @@ Use the `debug-apks` download of the latest CI run.
 
 ## 3. Tablet (at home)
 
+- [ ] The text about background kills begins with "Huawei:", and "Ayarları aç" opens the settings. Its words for the switches
+      are those of the tablet (write down any that differ). The same on the Poco: it begins with "Xiaomi, Redmi, POCO:".
+
 - [ ] **Developer options:** tap the build number seven times. Then "Select mock location app" > BT GPS Tablet.
 - [ ] Turn location on. Without it Android gives nobody a position, not even ours.
 - [ ] **App launch:** open the settings, search for "Uygulama başlatma", set BT GPS Tablet to **manual** and allow all three
@@ -133,6 +136,9 @@ The tablet needs internet through the phone. None of this has run on a device or
 
 At home:
 
+- [ ] Below the list of stations, "Yolda kapanmasın" begins with "Huawei:", and its button opens the settings.
+- [ ] Set the tablet to English for a moment: all three apps speak English, the names of the stations stay, and the setup asks
+      for an "English voice". Set it back to Turkish: the chosen phone and the places are still there.
 - [ ] Install `radio-debug.apk` from the same `debug-apks`. Change nothing in the setup of the deck. If no other radio app was
       chosen, "Tümü" now has "Radyo" by itself, with five stations as tiles.
 - [ ] **Switch notification access off for this step:** a tap on a station starts it. Each of the five plays. Note any that does not.

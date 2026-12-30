@@ -1,24 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BT GPS Telefon</string>
+    <string name="app_name">BT GPS Phone</string>
 
-    <string name="channel_sender">Tablet bağlantısı</string>
-    <string name="notification_sender">Tablet köprüsü çalışıyor</string>
+    <string name="channel_sender">Tablet connection</string>
+    <string name="notification_sender">The tablet bridge is running</string>
 
-    <string name="status_connected">Tablete konum gönderiliyor</string>
-    <string name="status_ready">Hazır. Bu uygulamayı açık tutman gerekmiyor, tablet bağlanınca kendiliğinden başlar.</string>
-    <string name="status_setup">Önce şu ayarlar gerekiyor:</string>
+    <string name="status_connected">Sending the position to the tablet</string>
+    <string name="status_ready">Ready. You do not have to keep this app open, it starts by itself when the tablet connects.</string>
+    <string name="status_setup">These settings are needed first:</string>
 
-    <string name="step_bluetooth">Yakındaki cihazlar ve bildirim iznini ver</string>
-    <string name="step_location">Konum iznini ver (tam konum)</string>
-    <string name="step_background">Konum iznini \"Her zaman izin ver\" yap</string>
-    <string name="step_battery">Pil kısıtlamasını kaldır</string>
-    <string name="step_tablet">Hangi tablet?</string>
-    <string name="no_paired_tablet">Eşleşmiş cihaz yok. Bluetooth\'u aç, tableti telefonun Bluetooth ayarlarından eşleştir ve buraya dön.</string>
-    <string name="tablet_failed">Tablet seçilemedi. Konum ve Bluetooth açık olsun, tablette Bluetooth ayarları ekranı açıkken yeniden dene.</string>
-    <string name="change_tablet">Tableti değiştir</string>
+    <string name="step_bluetooth">Allow nearby devices and notifications</string>
+    <string name="step_location">Allow location (precise)</string>
+    <string name="step_background">Set location to \"Allow all the time\"</string>
+    <string name="step_battery">Lift the battery restriction</string>
+    <string name="step_tablet">Which tablet?</string>
+    <string name="no_paired_tablet">No paired device. Switch Bluetooth on, pair the tablet in the phone\'s Bluetooth settings and come back.</string>
+    <string name="tablet_failed">The tablet could not be chosen. Have location and Bluetooth on, and try again while the Bluetooth settings are open on the tablet.</string>
+    <string name="change_tablet">Change the tablet</string>
 
-    <string name="autostart">Uygulama, HyperOS ayarlarını okuyamıyor. Uygulama bilgisinde \"Otomatik başlatma\"yı aç, \"Pil tasarrufu\"nu \"Kısıtlama yok\" yap.</string>
-    <string name="open_app_info">Uygulama bilgisini aç</string>
-    <string name="share_log">Kayıtları paylaş</string>
+    <string name="open_settings">Open settings</string>
+    <string name="open_app_info">Open app info</string>
+    <string name="share_log">Share the logs</string>
+
+    <!-- Against background kills, by brand. Menu names are from the makers' own pages, see the roadmap. -->
+    <string name="keep_alive_huawei">Huawei: search the settings for \"App launch\", turn off \"Manage automatically\" for BT GPS Phone and switch on all three: Auto-launch, Secondary launch and Run in background. Otherwise it may be closed on the road.</string>
+    <string name="keep_alive_samsung">Samsung: Settings &gt; Battery (or Battery and device care &gt; Battery) &gt; Background usage limits &gt; \"Never sleeping apps\", and add BT GPS Phone with +. Otherwise it may be closed on the road.</string>
+    <string name="keep_alive_xiaomi">Xiaomi, Redmi, POCO: in the app info of BT GPS Phone, switch on autostart and set Battery saver to \"No restrictions\". If autostart is not there: Settings &gt; Apps &gt; Permissions &gt; Background autostart. The app cannot read these.</string>
+    <string name="keep_alive_lenovo">Lenovo: if Settings &gt; Battery has a background app management, allow BT GPS Phone there. If a Lenovo manager app cleans up memory by itself, add BT GPS Phone to its exceptions. If the app info offers \"Unrestricted\" for the battery, choose it.</string>
+    <string name="keep_alive_other">If the app info of BT GPS Phone offers \"Unrestricted\" for the battery, choose it. If the phone maker has a list of apps that are put to sleep or closed, keep BT GPS Phone off it.</string>
 </resources>

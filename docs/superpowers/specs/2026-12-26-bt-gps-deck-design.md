@@ -126,7 +126,7 @@ As built in Phase 3. The left column says how things stand, the right one where 
   2026-12-30: Organic Maps has to be opened again anyway, and an automatic start would run the phone's GPS whenever the
   tablet charges at home.
 - On the charger the deck keeps the screen on, while it looks for the phone for 2 min at most.
-- Turkish UI, all text in string resources. **[call]**
+- Turkish UI, all text in string resources. **[call]** Since Phase 8 of the roadmap also English, which is the default.
 - The deck can be chosen as the tablet's home app, so it is on screen when the tablet wakes. **[call]**
 - A place is saved with "save this position" or by typing coordinates. **[call]**
 

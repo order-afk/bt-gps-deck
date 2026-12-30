@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BT GPS Tablet</string>
+
+    <string name="channel_alerts">Uyarılar</string>
+    <string name="alert_mock_lost">Harita artık konum almıyor</string>
+    <string name="alert_mock_lost_text">BT GPS Tablet, sahte konum uygulaması olmaktan çıktı. Düzeltmek için dokun.</string>
+    <string name="alert_location_off_text">Tabletin konumu kapalı. Açmak için dokun.</string>
+    <string name="alert_signal_lost">Sinyal kayboldu</string>
+    <string name="alert_signal_lost_text">Haritadaki konum artık güncel değil. Telefondan yeni konum gelince düzelir.</string>
+    <string name="alert_heat">Tablet çok ısındı</string>
+    <string name="alert_heat_text">Tableti güneşten ve kaloriferden uzak tut. Harita çalışmaya devam ediyor.</string>
+    <string name="alert_parking">Bağlantı birazdan kapanacak</string>
+    <string name="alert_parking_text">Tabletin elektriği kesildi. Hâlâ yoldaysan \"Açık kalsın\"a dokun.</string>
+    <string name="alert_parked">Harita artık konum almıyor</string>
+    <string name="alert_parked_text">Tabletin elektriği kesilince bağlantı kapandı. Yeniden başlatmak için dokun.</string>
+    <string name="channel_bridge">Telefon bağlantısı</string>
+    <string name="notification_bridge">Telefon köprüsü çalışıyor</string>
+
+    <string name="stopped">Bağlantı kapalı</string>
+    <string name="connect">Bağlan</string>
+    <string name="bluetooth_off">Tabletin Bluetooth\'u kapalı</string>
+    <string name="bluetooth_off_hint">Bluetooth\'u aç. Telefon sonra kendiliğinden bağlanır.</string>
+    <string name="signal_no_link">Telefon aranıyor…</string>
+    <string name="signal_waiting">Bağlandı, konum bekleniyor</string>
+    <string name="signal_live">Canlı</string>
+    <string name="signal_warning">Konum gecikiyor</string>
+    <string name="signal_lost">Sinyal kayboldu</string>
+
+    <string name="signal_lost_hint">Yeni konum gelince kendiliğinden düzelir.</string>
+    <string name="phone_silent">Telefon cevap vermiyor</string>
+    <string name="phone_silent_hint">Bluetooth ikisinde de açık olsun. Telefonda BT GPS Telefon\'u bir kez aç.</string>
+    <string name="gps_disabled">Telefonda konum kapalı</string>
+    <string name="gps_disabled_hint">Telefonda konumu aç.</string>
+    <string name="gps_no_permission">Telefonda konum izni yok</string>
+    <string name="gps_no_permission_hint">Telefondaki uygulamanın konum iznini \"Her zaman\" yap.</string>
+    <string name="location_off">Tabletin konumu kapalı</string>
+    <string name="location_off_hint">Bu yüzden harita konum almıyor. Tablette konumu aç.</string>
+    <string name="mock_not_allowed">Harita konumu göremiyor</string>
+    <string name="mock_not_allowed_hint">Tablette Geliştirici seçenekleri &gt; Sahte konum uygulaması seç &gt; BT GPS Tablet.</string>
+
+    <string name="speed_unit">km/sa</string>
+    <string name="tablet_temperature">Tablet %d °C</string>
+    <string name="tablet_hot">Tablet çok sıcak: %d °C</string>
+    <string name="parking">Elektrik kesildi</string>
+    <string name="parking_seconds">saniye sonra bağlantı kapanacak</string>
+    <string name="keep_on">Açık kalsın</string>
+
+    <string name="choose_phone">Hangi telefon?</string>
+    <string name="no_paired_phone">Eşleşmiş telefon yok. Bluetooth\'u aç, telefonu tabletin Bluetooth ayarlarından eşleştir ve buraya dön.</string>
+    <string name="bluetooth_permission">Telefona bağlanmak için yakındaki cihazlar izni gerekiyor.</string>
+    <string name="allow">İzin ver</string>
+    <string name="change_phone">Telefonu değiştir</string>
+    <string name="share_log">Kayıtları paylaş</string>
+    <string name="done">Tamam</string>
+    <string name="back">Geri</string>
+    <string name="cannot_open">Bu ekran burada açılmıyor. Tabletin Ayarlar\'ından elle bul.</string>
+
+    <string name="open_map">Harita</string>
+    <string name="everything">Tümü</string>
+    <string name="missing_count">%d eksik</string>
+    <string name="go_home">Ana ekran</string>
+    <string name="go_home_no_position">Ana ekran. Harita şu an konum almıyor</string>
+    <string name="apps">Uygulamalar</string>
+    <string name="music">Müzik</string>
+    <string name="play">Çal</string>
+    <string name="pause">Duraklat</string>
+    <string name="next_song">İleri</string>
+    <string name="previous_song">Geri</string>
+    <string name="music_starting">Başlatılıyor…</string>
+    <string name="music_nothing">Çalan bir uygulama bulunamadı. Buradan bir müzik uygulaması aç.</string>
+    <string name="music_not_started">%s kendiliğinden başlamadı. Buradan bir şarkı seç.</string>
+    <string name="music_nothing_over_map">Müzik başlamadı. Ana ekrandan bir müzik uygulaması aç.</string>
+    <string name="music_name_hint">Şarkı adı için: Tümü &gt; Kurulum</string>
+    <string name="radio">Radyo</string>
+    <string name="play_or_pause">Çal veya duraklat</string>
+    <string name="open_app">Uygulamayı aç</string>
+    <string name="open_named_app">%s: aç</string>
+    <string name="radio_asking">İstasyonlar soruluyor…</string>
+    <string name="radio_untold">Çalıp çalmadığını bu uygulama söylemiyor.</string>
+    <string name="radio_only_open">Bu uygulama yalnız kendi ekranından yönetiliyor.</string>
+    <string name="radio_refused">%s buradan başlamadı. Uygulama, bildirim erişimi olmadan izin vermiyor olabilir: Tümü &gt; Kurulum.</string>
+    <string name="radio_refused_with_access">%s başlamadı. Bildirim erişimini yeni verdiysen 5 dakika sonra dene, ya da uygulamayı aç.</string>
+    <string name="radio_refused_own">%s başlamadı. Yeniden dokun.</string>
+    <string name="radio_no_network">İnternet yok. Gelince devam eder.</string>
+    <string name="radio_no_network_short">İnternet yok</string>
+    <string name="radio_station_silent_short">İstasyon susuyor</string>
+    <string name="radio_station_silent">İstasyon cevap vermiyor. Yeniden deneniyor.</string>
+    <string name="radio_not_started">%s kendiliğinden başlamadı. Radyoyu buradan başlat.</string>
+    <string name="radio_not_started_over_map">Radyo başlamadı. Ana ekrandan radyo uygulamasını aç.</string>
+    <string name="radio_removed">Seçtiğin radyo uygulaması artık yüklü değil.</string>
+    <string name="song_position">Şarkının yeri</string>
+    <string name="volume">Ses</string>
+    <string name="brightness">Parlaklık</string>
+    <string name="tablet_settings">Tablet ayarları</string>
+    <string name="cannot_open_app">Bu uygulama açılmadı.</string>
+    <string name="add_place">Yer ekle</string>
+    <string name="edit_places">Yer ekle veya sil</string>
+    <string name="home">Ev</string>
+    <string name="place_name">Yerin adı</string>
+    <string name="place_coordinates">Koordinat (enlem, boylam)</string>
+    <string name="use_position">Şu anki konumu yaz</string>
+    <string name="no_position">Şu an konum gelmiyor. Koordinatı elle yaz.</string>
+    <string name="save_place">Kaydet</string>
+    <string name="name_missing">Yere bir ad ver.</string>
+    <string name="coordinates_wrong">Koordinat anlaşılmadı. Örnek: 41.0082, 28.9784</string>
+    <string name="remove_place">Sil: %s</string>
+
+    <string name="setup">Kurulum</string>
+    <string name="setup_missing_one">Eksik ayar: %s</string>
+    <string name="setup_missing_many">%d ayar eksik</string>
+    <string name="item_done">✓ %s</string>
+    <string name="item_missing">Eksik: %s</string>
+    <string name="item_checking">Bakılıyor: %s</string>
+
+    <string name="setup_bluetooth">Bluetooth</string>
+    <string name="setup_bluetooth_help">Tabletin Bluetooth\'u kapalı. Telefon konumu Bluetooth ile gönderir.</string>
+    <string name="setup_bluetooth_button">Bluetooth ayarlarını aç</string>
+    <string name="setup_phone">Telefon</string>
+    <string name="setup_phone_help">Konumu gönderecek telefon seçilmedi.</string>
+    <string name="setup_phone_button">Telefon seç</string>
+    <string name="setup_location">Konum</string>
+    <string name="setup_location_help">Tabletin konumu kapalı. Kapalıyken harita hiçbir konumu göremez.</string>
+    <string name="setup_location_button">Konum ayarlarını aç</string>
+    <string name="setup_mock">Sahte konum uygulaması</string>
+    <string name="setup_mock_help">Geliştirici seçenekleri &gt; Sahte konum uygulaması seç &gt; BT GPS Tablet. Harita telefonun konumunu ancak böyle görür.</string>
+    <string name="setup_mock_button">Geliştirici seçeneklerini aç</string>
+    <string name="setup_developer_help">Önce geliştirici seçeneklerini aç: Tablet hakkında ekranında \"Yapı numarası\"na yedi kez dokun, sonra buraya dön.</string>
+    <string name="setup_developer_button">Tablet hakkında ekranını aç</string>
+    <string name="setup_maps">Organic Maps</string>
+    <string name="setup_maps_help">Harita uygulaması kurulu değil. AppGallery\'den, F-Droid\'den veya organicmaps.app adresinden kur, sonra içinde Türkiye haritalarını indir.</string>
+    <string name="setup_maps_button">organicmaps.app adresini aç</string>
+    <string name="setup_voice">%s ses</string>
+    <string name="setup_voice_help">Tabletin varsayılan ses motoru internetsiz %s konuşamıyor. F-Droid\'den eSpeak NG\'yi kur, sonra ses ayarlarında onu varsayılan motor yap.</string>
+    <string name="setup_voice_button">Ses ayarlarını aç</string>
+    <string name="setup_voice_install">eSpeak NG sayfasını aç</string>
+    <string name="setup_battery">Pil</string>
+    <string name="setup_battery_help">Android, harita öndeyken bu uygulamayı durdurabilir.</string>
+    <string name="setup_battery_button">Pil kısıtlamasını kaldır</string>
+
+    <string name="setup_now">Şu an</string>
+    <string name="chosen_phone">Telefon: %s</string>
+    <string name="setup_by_hand">Bu uygulamanın okuyamadığı ayarlar</string>
+    <string name="setup_keep_alive_radio">BT GPS Radyo kullanıyorsan onda da yap: uygulamayı aç, nasıl yapılacağı listenin altında yazıyor.</string>
+    <string name="setup_keep_alive_button">Ayarları aç</string>
+    <string name="setup_map_voice">Organic Maps ayarlarında \"Sesli Yönlendirme\" açık, \"Ses Dili\" %s olsun.</string>
+
+    <string name="setup_music">Müzik (istersen)</string>
+    <string name="player">Müzik uygulaması</string>
+    <string name="player_help">Otomatikte düğmeler en son çalan uygulamaya gider. Bir uygulama seçersen yalnız onu yönetir, kapalıysa başlatmayı dener. Müzik düğmelerine cevap veren her uygulama olur, radyo da.</string>
+    <string name="player_automatic">Otomatik (en son çalan)</string>
+    <string name="player_show_all">Diğer uygulamaları da göster</string>
+    <string name="player_now">Müzik uygulaması: %s</string>
+    <string name="player_choose">Müzik uygulamasını seç</string>
+    <string name="setup_radio">Radyo (istersen)</string>
+    <string name="radio_app">Radyo uygulaması</string>
+    <string name="radio_app_help">Seçtiğin uygulama \"Müzik\"in yanında \"Radyo\" olarak çıkar. BT GPS Radyo yüklüyse kendiliğinden seçilir ve internetten çalar. Bazısı istasyonlarını gösterir, bazısı yalnız düğmelere cevap verir, bazısı da yalnız açılır. Gerçek FM ancak tableti yapanın kendi radyo uygulamasıyla olur. Aradığın listede yoksa diğer uygulamaları da göster.</string>
+    <string name="radio_none">Radyo yok</string>
+    <string name="radio_now">Radyo uygulaması: %s</string>
+    <string name="radio_choose">Radyo uygulamasını seç</string>
+    <string name="setup_songs">Şarkı adı ve kapağı</string>
+    <string name="setup_songs_help">Müzik düğmeleri izinsiz çalışır. Şarkının adını ve kapağını da görmek istersen BT GPS Tablet\'e bildirim erişimi ver. Android şarkı adını yalnız bu izinle gösteriyor; uygulama bildirimlerini okumaz.</string>
+    <string name="setup_songs_button">Bildirim erişimini aç</string>
+    <string name="setup_brightness">Parlaklık çubuğu</string>
+    <string name="setup_brightness_help">Müzik ekranında parlaklık çubuğu da olsun istersen sistem ayarlarını değiştirme izni ver. Çubuğu kullanınca otomatik parlaklık kapanır.</string>
+    <string name="setup_brightness_button">Parlaklık iznini aç</string>
+
+    <string name="setup_buttons">Harita üstündeki düğmeler</string>
+    <string name="setup_buttons_title">Harita üstündeki düğmeler (istersen)</string>
+    <string name="setup_buttons_help">Harita açıkken sağ altta iki düğme durur: ana ekrana dön ve müziği duraklat. Bunun için BT GPS Tablet\'e diğer uygulamaların üzerinde görünme izni ver. Bağlantı kapanınca düğmeler de gider.</string>
+    <string name="setup_buttons_button">Düğmelere izin ver</string>
+
+    <!-- Google's Turkish name for "Allow restricted settings" ends in "izin verme", which reads like its opposite. -->
+    <string name="setup_restricted_help">Anahtar kilitliyse: ona bir kez dokun ve uyarıyı kapat. Sonra uygulama bilgisini aç, sağ üstteki üç noktadan \"Kısıtlanmış ayarlara izin verme\" satırını seç. Adı ters gibi dursa da kilidi bu açar. Ardından anahtarı yeniden dene. Üç nokta hiç çıkmıyorsa önce tabletin Android\'ini güncelle.</string>
+    <string name="setup_restricted_button">Uygulama bilgisini aç</string>
+
+    <string name="setup_home">Ana ekran (istersen)</string>
+    <string name="setup_home_help">BT GPS Tablet\'i ana ekran seçersen tablet uyanınca bu ekran gelir. Eski ana ekrana da aynı düğmeden dönersin.</string>
+    <string name="setup_home_button">Ana ekranı seç</string>
+
+
+    <!-- The language of these texts, to name other languages in it. -->
+    <string name="text_language" translatable="false">tr</string>
+
+    <!-- Against background kills, by brand. Menu names are from the makers' own pages, see the roadmap. -->
+    <string name="keep_alive_huawei">Huawei: Ayarlar\'da \"Uygulama başlatma\" diye ara, BT GPS Tablet için otomatik yönetimi kapat ve üç anahtarı da aç: Oto-başlatma, İkincil başlatma, Arka planda çalışma. Yoksa bu uygulama yolda kapatılabilir.</string>
+    <string name="keep_alive_samsung">Samsung: Ayarlar &gt; Pil (ya da Cihaz bakımı &gt; Pil) &gt; Arka plan kullanım sınırları &gt; \"Hiç oto. uykuya geçirilmeyen uygulamalar\" bölümünde + ile BT GPS Tablet uygulamasını ekle. Yoksa bu uygulama yolda kapatılabilir.</string>
+    <string name="keep_alive_xiaomi">Xiaomi, Redmi, POCO: BT GPS Tablet uygulama bilgisinde \"Otomatik başlatma\"yı aç, \"Pil tasarrufu\"nu \"Kısıtlama yok\" yap. Otomatik başlatma orada yoksa: Ayarlar &gt; Uygulamalar &gt; İzinler &gt; Arka plan otomatik başlatma. Uygulama bunları okuyamıyor.</string>
+    <string name="keep_alive_lenovo">Lenovo: Ayarlar &gt; Pil altında arka plan uygulama yönetimi varsa orada BT GPS Tablet uygulamasına izin ver. Belleği kendiliğinden temizleyen bir Lenovo yönetici uygulaması varsa BT GPS Tablet uygulamasını istisnalarına ekle. Uygulama bilgisinde \"Kısıtlanmamış\" pil seçeneği varsa onu seç.</string>
+    <string name="keep_alive_other">BT GPS Tablet uygulama bilgisinde pil için \"Kısıtlanmamış\" seçeneği varsa onu seç. Tabletin üreticisinin uyutulan ya da kapatılan uygulamalar listesi varsa BT GPS Tablet o listede olmasın.</string>
+</resources>
