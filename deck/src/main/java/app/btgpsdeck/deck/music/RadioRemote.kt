@@ -34,6 +34,7 @@ internal class RadioRemote(
     private val context: Context,
     private val waker: PlayerWaker = AndroidPlayerWaker(context),
     private val tune: (MediaController, String) -> Unit = { player, id -> player.transportControls.playFromMediaId(id, null) },
+    private val controllerOf: (android.media.session.MediaSession.Token) -> MediaController = { MediaController(context, it) },
     private val send: (MediaController, KeyEvent) -> Unit = { player, key -> player.dispatchMediaButtonEvent(key) },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -175,7 +176,7 @@ internal class RadioRemote(
         if (linked == null && offer.session) {
             val token = withTimeoutOrNull(WAKE_WITHIN_MS) { waker.connect(packageName) }
             isShut = token == null
-            linked = token?.let { MediaController(context, it) }
+            linked = token?.let(controllerOf)
             if (token == null) waker.release()
             follow(active)
         }

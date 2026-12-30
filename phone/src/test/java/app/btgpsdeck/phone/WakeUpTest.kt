@@ -111,4 +111,36 @@ class WakeUpTest {
             service.foregroundServiceType,
         )
     }
+
+    @Test
+    fun `wake-up while the previous run is shutting down starts a new one instead of stopping`() {
+        val real = SenderService.listenerOf
+        var created = 0
+        lateinit var service: SenderService
+        SenderService.listenerOf = { _, _ ->
+            val number = ++created
+            object : TabletListener {
+                override suspend fun accept(): TabletConnection = kotlinx.coroutines.CompletableDeferred<TabletConnection>().await()
+                override fun close() {
+                    if (number == 1) service.onStartCommand(Intent(), 0, 2)
+                }
+            }
+        }
+        val controller = Robolectric.buildService(SenderService::class.java, Intent()).create()
+        service = controller.get()
+        try {
+            service.onStartCommand(Intent(), 0, 1)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30))
+            assertEquals("a fresh listener took over", 2, created)
+            assertFalse(shadowOf(service).isStoppedBySelf)
+            assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30))
+            assertTrue(shadowOf(service).isStoppedBySelf)
+            assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld)
+        } finally {
+            controller.destroy()
+            SenderService.listenerOf = real
+        }
+    }
 }
+

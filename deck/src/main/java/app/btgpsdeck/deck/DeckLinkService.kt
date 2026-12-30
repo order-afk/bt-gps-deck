@@ -89,11 +89,10 @@ class DeckLinkService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForeground(NOTIFICATION_ID, notification(), FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         log("service starts")
         val power = getSystemService(PowerManager::class.java)
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "btgpsdeck:bridge")
-        wakeLock.acquire(WAKE_LOCK_LIMIT_MS)
+        wakeLock.setReferenceCounted(false)
         sink = MockGpsSink(getSystemService(LocationManager::class.java))
         screenOn = power.isInteractive
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -109,11 +108,16 @@ class DeckLinkService : Service() {
     /** Runs whenever the deck comes to the screen, and without an intent when the system restarts a killed service. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
+        if (!becomeForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val wanted = findSource(this)
         if (wanted == null) {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (!wakeLock.isHeld) wakeLock.acquire(WAKE_LOCK_LIMIT_MS)
         // This start may have come just before the end, which has then said that the bridge is gone: see [end].
         if (parkJob == null) alerts.onParkingCancelled()
         if (intent == null) {
@@ -303,6 +307,17 @@ class DeckLinkService : Service() {
         }
     }
 
+    private fun becomeForeground(): Boolean = try {
+        startForeground(NOTIFICATION_ID, notification(), FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        true
+    } catch (e: SecurityException) {
+        log("foreground service refused: $e")
+        false
+    } catch (e: IllegalStateException) { // ForegroundServiceStartNotAllowedException is one.
+        log("foreground service refused: $e")
+        false
+    }
+
     private fun notification(): Notification {
         val channel = NotificationChannel(
             CHANNEL_ID, getString(R.string.channel_bridge), NotificationManager.IMPORTANCE_LOW,
@@ -332,13 +347,17 @@ class DeckLinkService : Service() {
         internal var findSource: (Context) -> PositionSource? = { PhoneChoice(it).load() }
 
         /** Call it while the app is on screen. Starting it again is fine and also notices a newly chosen phone. */
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, DeckLinkService::class.java))
-        }
+        fun start(context: Context) = startWith(context, Intent(context, DeckLinkService::class.java))
 
         /** Ends the parking countdown. If the bridge has ended in the meantime, this starts it again. */
-        fun keepOn(context: Context) {
-            context.startForegroundService(keepOnIntent(context))
+        fun keepOn(context: Context) = startWith(context, keepOnIntent(context))
+
+        private fun startWith(context: Context, intent: Intent) {
+            try {
+                context.startForegroundService(intent)
+            } catch (e: IllegalStateException) { // ForegroundServiceStartNotAllowedException is one.
+                context.log("start refused: $e")
+            }
         }
 
         internal fun keepOnIntent(context: Context) =

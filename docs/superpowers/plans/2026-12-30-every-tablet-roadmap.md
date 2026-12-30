@@ -180,6 +180,15 @@ The radio is therefore a third app, `:radio`, which the deck plays like any othe
 - A session that wrote none of it reviews both apps, at most 2 rounds.
 - The whole checklist once on a tablet of another brand, by Emir or somebody he trusts.
 
+**Review done on 2026-12-30**, on the JVM and on API 29 and API 35 emulators; **the second-tablet trial remains open for Emir.**
+
+- Fixed confirmed faults across `:phone`, `:deck`, `:radio`, `scripts/sign-release.sh`, and `.github/workflows/release.yml` (one round):
+  - `:phone`: avoided swallowing a wake-up intent that arrives while `Sender.run()` is unwinding after a timeout or disconnect.
+  - `:deck`: guarded `DeckLinkService` foreground start against `SecurityException` and `IllegalStateException`, kept its wake lock non-reference-counted, re-queried `:radio` on return while silently reconnecting without notification access, and released `MediaBrowser` if `connect()` is cancelled.
+  - `:radio`: removed the Media3 session synchronously in `RadioService.close()` before releasing it, honored `startInForegroundRequired` on API 31–32 before `hasPlayed` is set, and avoided updating `chosen` in `RadioPlayer.turnTo()` when audio focus is refused.
+  - Release signing: staged APKs and `SHA256SUMS` atomically in `scripts/sign-release.sh` with post-sign `zipalign -c -P 16 4` and empty-value guards, and decoded `KEYSTORE_BASE64` via `printf` + whitespace stripping in `.github/workflows/release.yml`.
+- Extended `scripts/emulator-check.py` and `.github/workflows/ci.yml` to run `:deck` and `:radio` together on API 29 and API 35 emulators (discovery without notification access, starter stations, local fake MP3 streams, `Next`/`Pause`/`Play`, Home card, overlay pause/resume over Organic Maps, and `GAIN` audio focus with `PAUSES_ON_DUCKABLE_LOSS`). Real internet streams, Organic Maps voice guidance over `:radio`, EMUI/HyperOS survival, and the second-tablet trial remain for Emir.
+
 ## To start a phase
 
 Open a new session on this repository, set the model and the effort, and send:

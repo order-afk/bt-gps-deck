@@ -53,7 +53,7 @@ class DeckLinkServiceTest {
     private val adapter = app.getSystemService(BluetoothManager::class.java).adapter
     private val outOfReach = PhoneTransport { throw IOException("out of reach") }
     private lateinit var service: ServiceController<DeckLinkService>
-    private var destroyed = false
+    private var destroyed = true
 
     private val stopped get() = shadowOf(service.get()).isStoppedBySelf
     private val wakeLockHeld get() = ShadowPowerManager.getLatestWakeLock().isHeld
@@ -559,4 +559,15 @@ class DeckLinkServiceTest {
         assertEquals(SinkResult.NOT_ALLOWED, DeckLinkService.state.value.sink)
         assertEquals(0, alerts.size)
     }
+
+    @Test
+    fun `start that Android refuses is logged and does not crash`() {
+        val refusing = object : android.content.ContextWrapper(app) {
+            override fun startForegroundService(service: Intent): ComponentName? =
+                throw IllegalStateException("not allowed")
+        }
+        DeckLinkService.start(refusing)
+        assertTrue(app.eventLog().read(), "start refused" in app.eventLog().read())
+    }
 }
+

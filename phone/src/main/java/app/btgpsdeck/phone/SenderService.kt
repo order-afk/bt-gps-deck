@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -30,6 +31,7 @@ private const val WAKE_LOCK_LIMIT_MS = 12 * 60 * 60 * 1000L
 class SenderService : Service() {
     private val scope = MainScope()
     private var sender: Sender? = null
+    private var wakeAgain = false
     private var lastStartId = 0
     private lateinit var wakeLock: PowerManager.WakeLock
 
@@ -49,7 +51,7 @@ class SenderService : Service() {
             return START_NOT_STICKY
         }
         val running = sender
-        if (running == null) startSender() else running.keepListening()
+        if (running == null) startSender() else if (!running.keepListening()) wakeAgain = true
         return START_STICKY
     }
 
@@ -70,7 +72,7 @@ class SenderService : Service() {
             return
         }
         val sender = Sender(
-            RfcommListener(adapter, Tablets(this)::isChosen),
+            listenerOf(adapter, Tablets(this)::isChosen),
             AndroidGps(this, prepare = ::becomeLocationService),
             SystemClock::elapsedRealtime,
             ::log,
@@ -81,9 +83,14 @@ class SenderService : Service() {
             sender.run()
             watching.cancel()
             this@SenderService.sender = null
-            wakeLock.release()
-            // Not if the tablet gave a new sign in the meantime: onStartCommand is then about to run again.
-            stopSelfResult(lastStartId)
+            if (wakeAgain) {
+                wakeAgain = false
+                startSender()
+            } else {
+                wakeLock.release()
+                // Not if the tablet gave a new sign in the meantime: onStartCommand is then about to run again.
+                stopSelfResult(lastStartId)
+            }
         }
     }
 
@@ -126,6 +133,9 @@ class SenderService : Service() {
 
         /** A tablet is connected and gets positions. */
         val connected: StateFlow<Boolean> = mutableConnected.asStateFlow()
+
+        /** Tests put a listener of their own here. */
+        internal var listenerOf: (BluetoothAdapter, (String) -> Boolean) -> TabletListener = ::RfcommListener
 
         /** [reason] goes into the log, to find out what wakes the phone and what does not. */
         fun start(context: Context, reason: String) {

@@ -135,7 +135,7 @@ Wait for "Canlı" before each of them.
 
 ### The own radio, BT GPS Radyo (optional)
 
-The tablet needs internet through the phone. None of this has run on a device or an emulator yet.
+The tablet needs internet through the phone. Discovery without notification access, stations, local fake-stream playback, audio focus (`PAUSES_ON_DUCKABLE_LOSS`), and deck/overlay controls passed on API 29 and API 35 emulators; real stations, mobile data, EMUI survival, and Organic Maps directions over the radio have not run on a real device yet.
 
 At home:
 

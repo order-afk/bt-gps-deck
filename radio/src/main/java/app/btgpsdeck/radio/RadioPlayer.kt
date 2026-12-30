@@ -167,8 +167,12 @@ internal class RadioPlayer(
     }
 
     private fun turnTo(station: Station) {
-        chosen = station
-        if (isOn) start(station) else favorites.last = station.id
+        if (isOn) {
+            start(station)
+        } else {
+            chosen = station
+            favorites.last = station.id
+        }
     }
 
     override fun handlePrepare(): ListenableFuture<*> = Futures.immediateVoidFuture()
