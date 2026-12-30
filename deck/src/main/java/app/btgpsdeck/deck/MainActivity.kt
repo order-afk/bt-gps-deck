@@ -64,6 +64,9 @@ import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.music.Levels
 import app.btgpsdeck.deck.music.MusicAccess
 import app.btgpsdeck.deck.music.MusicRemote
+import app.btgpsdeck.deck.music.PlayerScreen
+import app.btgpsdeck.deck.music.nameOfApp
+import app.btgpsdeck.deck.music.playerPackages
 import app.btgpsdeck.deck.places.OrganicMaps
 import app.btgpsdeck.deck.places.PlacesScreen
 import app.btgpsdeck.deck.places.SavedPlaces
@@ -119,7 +122,7 @@ class MainActivity : ComponentActivity() {
 
     private enum class Screen(val isForDriving: Boolean = false) {
         STATUS(isForDriving = true), EVERYTHING(isForDriving = true), APPS(isForDriving = true), MUSIC(isForDriving = true),
-        NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, PLACES,
+        NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, CHOOSE_PLAYER, PLACES,
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -185,8 +188,16 @@ class MainActivity : ComponentActivity() {
         val from = screen
         startingMusic = lifecycleScope.launch {
             if (remote.toggle() || screen != from) return@launch
-            screen = Screen.APPS
-            Toast.makeText(this@MainActivity, R.string.music_nothing, Toast.LENGTH_LONG).show()
+            val player = remote.chosen
+            val page = player?.let(packageManager::getLaunchIntentForPackage)
+            val text = if (page != null) {
+                getString(R.string.music_not_started, nameOfApp(player))
+            } else {
+                screen = Screen.APPS
+                getString(R.string.music_nothing)
+            }
+            Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+            if (page != null) open(page, R.string.cannot_open_app)
         }
     }
 
@@ -226,7 +237,11 @@ class MainActivity : ComponentActivity() {
         // The service hears about Bluetooth and the mock location app while this screen is open.
         val missing = remember(visit, look, state.bluetoothOff, state.sink) { missingSettings(this) }
         val phoneChosen = SetupItem.PHONE_CHOSEN !in missing
-        val back = if (screen == Screen.APPS) Screen.EVERYTHING else if (phoneChosen) Screen.STATUS else Screen.SETUP
+        val back = when {
+            screen == Screen.APPS -> Screen.EVERYTHING
+            screen == Screen.CHOOSE_PLAYER || !phoneChosen -> Screen.SETUP
+            else -> Screen.STATUS
+        }
         BackHandler(screen != Screen.NEEDS_PERMISSION && screen != back) { screen = back }
         // There is nothing behind the home app. Without this, Android would close it and start it again.
         BackHandler(screen == back && intent.hasCategory(Intent.CATEGORY_HOME)) {}
@@ -325,13 +340,22 @@ class MainActivity : ComponentActivity() {
                     degrees = tablet.temperatureTenths?.let { Math.floorDiv(it, 10) },
                     mayNameSongs = remember(visit, look) { MusicAccess.isGranted(this) },
                     maySetBrightness = levels.brightness != null,
+                    player = remote.chosen?.let(::nameOfApp),
                     open = { open(it) },
                     choosePhone = { screen = Screen.CHOOSE_PHONE },
+                    choosePlayer = { screen = Screen.CHOOSE_PLAYER },
                     shareLog = ::shareLog,
                     done = done,
                 )
             }
             Screen.CHOOSE_PHONE -> ChoosePhone(remember(visit, look, state.bluetoothOff) { pairedPhones() })
+            Screen.CHOOSE_PLAYER -> {
+                val apps by produceState<List<InstalledApp>?>(null, visit) { value = installedApps(this@MainActivity) }
+                PlayerScreen(apps, remember(visit) { playerPackages() }, remote.chosen) {
+                    remote.choose(it)
+                    screen = Screen.SETUP
+                }
+            }
             Screen.PLACES -> PlacesScreen(
                 places, state.lastFix,
                 save = { lifecycleScope.launch { store.save(it) } },

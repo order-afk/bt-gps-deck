@@ -2,6 +2,7 @@ package app.btgpsdeck.deck.music
 
 import android.app.Application
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -13,6 +14,7 @@ import android.media.session.PlaybackState
 import android.os.Looper
 import android.view.KeyEvent
 import app.btgpsdeck.core.cover.CoverSeed
+import app.btgpsdeck.deck.eventLog
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -28,6 +30,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+
+private const val FOSSIFY = "org.fossify.musicplayer"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -36,7 +41,16 @@ class MusicRemoteTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val audio = shadowOf(app.getSystemService(AudioManager::class.java))
     private val sessions = shadowOf(app.getSystemService(MediaSessionManager::class.java))
-    private val remote = MusicRemote(app)
+    private val sent = mutableListOf<Pair<MediaController, Int>>()
+    private val waker = object : PlayerWaker {
+        var offer: MediaSession.Token? = null
+        val asked = mutableListOf<String>()
+        var released = 0
+        override suspend fun connect(packageName: String) = offer.also { asked += packageName }
+        override fun knock(packageName: String, key: KeyEvent) = asked.add("$packageName ${key.keyCode}")
+        override fun release() = run { released++; Unit }
+    }
+    private val remote = MusicRemote(app, waker) { player, key -> if (key.action == KeyEvent.ACTION_DOWN) sent += player to key.keyCode }
 
     @After
     fun tearDown() = remote.stop()
@@ -48,8 +62,9 @@ class MusicRemoteTest {
         audio.setActivePlaybackConfigurationsFor(usages.map { AudioAttributes.Builder().setUsage(it).build() }, true)
             .also { shadowOf(Looper.getMainLooper()).idle() }
 
-    private fun player(state: Int, metadata: MediaMetadata? = null): MediaController {
+    private fun player(state: Int, metadata: MediaMetadata? = null, packageName: String = "other"): MediaController {
         val controller = MediaController(app, MediaSession(app, "player").sessionToken)
+        ReflectionHelpers.setField(controller, "mPackageName", packageName)
         shadowOf(controller).setPlaybackState(playback(state))
         shadowOf(controller).setMetadata(metadata)
         sessions.addController(controller)
@@ -82,9 +97,31 @@ class MusicRemoteTest {
         assertTrue(remote.toggle())
         remote.next()
         remote.previous()
+        // Never the one key for both: Media3, which most players are built with, drops it when it comes from another app.
         assertEquals(
-            listOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS), keys(),
+            listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS), keys(),
         )
+    }
+
+    @Test
+    fun `with access the keys go to the player that is shown`() = runTest {
+        grant()
+        val paused = player(PlaybackState.STATE_PAUSED, song("Dün"))
+        val playing = player(PlaybackState.STATE_PLAYING, song("Bugün"))
+        remote.start()
+        assertTrue(remote.toggle())
+        remote.next()
+        shadowOf(playing).executeOnPlaybackStateChanged(playback(PlaybackState.STATE_STOPPED))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("nobody answers in this test", remote.toggle())
+        assertEquals(
+            listOf(
+                playing to KeyEvent.KEYCODE_MEDIA_PAUSE, playing to KeyEvent.KEYCODE_MEDIA_NEXT,
+                paused to KeyEvent.KEYCODE_MEDIA_PLAY,
+            ),
+            sent,
+        )
+        assertTrue(keys().isEmpty())
     }
 
     @Test
@@ -94,7 +131,7 @@ class MusicRemoteTest {
         runCurrent()
         assertTrue(remote.music.value.starting)
         assertTrue(remote.toggle())
-        assertEquals("only one key", listOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE), keys())
+        assertEquals("only one key", listOf(KeyEvent.KEYCODE_MEDIA_PLAY), keys())
         heard(AudioAttributes.USAGE_MEDIA)
         assertTrue(answered.await())
         assertEquals(Music(playing = true), remote.music.value)
@@ -142,6 +179,89 @@ class MusicRemoteTest {
         shadowOf(player).executeOnMetadataChanged(song("Yeni"))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("Yeni", remote.music.value.song!!.title)
+    }
+
+    /** Installed, and chosen in an earlier run of the app. */
+    private fun choose(packageName: String) {
+        val main = ComponentName(packageName, "Main")
+        shadowOf(app.packageManager).addActivityIfNotPresent(main)
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(packageName).applicationInfo!!.nonLocalizedLabel = "Fossify Müzik"
+        PlayerChoice(app).save(packageName)
+    }
+
+    @Test
+    fun `chosen player is the only one that counts`() = runTest {
+        grant()
+        choose(FOSSIFY)
+        player(PlaybackState.STATE_PLAYING, song("Video"))
+        remote.start()
+        heard(AudioAttributes.USAGE_MEDIA)
+        assertEquals("another app plays", Music(hasAccess = true, player = "Fossify Müzik"), remote.music.value)
+        remote.next()
+        assertTrue("that app is left alone", sent.isEmpty() && keys().isEmpty())
+
+        val fossify = player(PlaybackState.STATE_PAUSED, song("Şarkı"), FOSSIFY)
+        assertEquals("Şarkı", remote.music.value.song!!.title)
+        remote.next()
+        assertEquals(listOf(fossify to KeyEvent.KEYCODE_MEDIA_NEXT), sent)
+        assertTrue("it runs, so nobody has to start it", waker.asked.isEmpty())
+        remote.choose(null)
+        assertEquals("Video", remote.music.value.song!!.title)
+    }
+
+    @Test
+    fun `chosen player that does not run is started, and then commanded and shown without access`() = runTest {
+        choose(FOSSIFY)
+        waker.offer = MediaSession(app, "player").sessionToken
+        remote.start()
+        assertEquals("Fossify Müzik", remote.music.value.player)
+        assertFalse("it only answers with a real player behind it", remote.toggle())
+        assertEquals(listOf(FOSSIFY), waker.asked)
+        val (controller, key) = sent.single()
+        assertEquals(waker.offer to KeyEvent.KEYCODE_MEDIA_PLAY, controller.sessionToken to key)
+        shadowOf(controller).executeOnMetadataChanged(song("Kaldığı yer"))
+        shadowOf(controller).executeOnPlaybackStateChanged(playback(PlaybackState.STATE_PLAYING))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(remote.music.value.playing)
+        assertEquals("Kaldığı yer", remote.music.value.song!!.title)
+
+        shadowOf(controller).executeOnSessionDestroyed()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("it was closed", Music(player = "Fossify Müzik"), remote.music.value)
+    }
+
+    @Test
+    fun `chosen player without a session gets the key as from a headset`() = runTest {
+        choose(FOSSIFY)
+        remote.start()
+        assertFalse(remote.toggle())
+        val play = "$FOSSIFY ${KeyEvent.KEYCODE_MEDIA_PLAY}"
+        assertEquals(listOf(FOSSIFY, play, play), waker.asked)
+        assertTrue("and nobody else", keys().isEmpty())
+        val before = waker.released
+        remote.stop()
+        assertTrue(waker.released > before)
+    }
+
+    @Test
+    fun `chosen player that was removed no longer counts`() {
+        choose(FOSSIFY)
+        shadowOf(app.packageManager).removePackage(FOSSIFY)
+        remote.start()
+        assertNull(remote.chosen)
+        heard(AudioAttributes.USAGE_MEDIA)
+        assertTrue(remote.music.value.playing)
+    }
+
+    @Test
+    fun `log tells whether a command worked, and never what plays`() = runTest {
+        grant()
+        player(PlaybackState.STATE_PAUSED, song("Gizli şarkı"), FOSSIFY)
+        remote.start()
+        remote.toggle()
+        val log = app.eventLog().read()
+        assertTrue(log, "music: play to $FOSSIFY had no effect, access: true" in log)
+        assertFalse("Gizli" in log)
     }
 
     @Test

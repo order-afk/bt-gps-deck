@@ -169,10 +169,23 @@ All of it is **[call]**.
 
 - **No notification is read, and nothing keeps running for the access.** The listener leaves as soon as Android connects it. In
   Android 10 the names of songs depend on the user's grant, not on a connected listener.
-- With notification access the buttons go to the player that is shown. Without it they are media keys, which Android sends
-  to the player that was heard last.
+- With notification access the buttons go to the player that is shown. Without it Android sends them to the player that was
+  heard last.
+- **Commands are always separate keys: play, pause, next, previous.** On 2026-12-30 Emir saw the cover of a song in Fossify
+  Music Player, while no button worked. Fossify is built with Media3 1.11, like most players. To an app without notification
+  access Media3 gives the right to read only. It drops the one key for play and pause and every call of
+  `transportControls`, without an error. It also remembers this for 5 minutes after the last command, even if the access is
+  granted meanwhile. The separate keys pass, as they are what a headset sends. This was repeated on the JVM with the real
+  library, and is not yet tried on the tablet.
 - When play gets no answer within 4 s, the list of apps opens with a short message. That is how "nothing can be resumed" is
   found out, as Android does not tell. It does not happen to a driver who has gone to another screen meanwhile.
+- **One app can be chosen (Emir, 2026-12-30).** "Kurulum" > "Müzik uygulamasını seç" offers "Otomatik", every app that takes
+  music buttons, and on request all apps, so that a radio can be chosen later as well. With a choice:
+  - only that app is shown and commanded, and music from others is left alone,
+  - when it does not run, play starts it: first by connecting to its media service like a car does, or else by sending the key
+    to its receiver like a headset does. A connected player also shows its song without notification access,
+  - when it does not play within 8 s, the app itself opens instead of the list of apps.
+- The log says for play and pause which app was asked and whether it worked, never what it plays.
 - The volume bar never reaches silence, because Organic Maps speaks with the same volume. To have no music, pause it.
 - Using the brightness bar switches Android's automatic brightness off, as it would take the change back.
 - When something is wrong with the position, "Ana ekran" on the music screen turns into a yellow warning with the reason. No
