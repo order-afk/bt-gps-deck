@@ -2,14 +2,17 @@ package app.btgpsdeck.deck
 
 import android.app.AppOpsManager
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.location.LocationManager
 import android.os.BatteryManager
 import android.os.Looper
 import android.os.Process
 import app.btgpsdeck.core.SignalState
+import app.btgpsdeck.deck.link.FakePhone
 import app.btgpsdeck.deck.link.PhoneTransport
 import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.link.SendingPhone
@@ -165,7 +168,7 @@ class DeckLinkServiceTest {
 
     @Test
     fun `driver who goes on without power is not asked again, until the screen goes off`() {
-        start(plugged = true)
+        startWithPhone(plugged = true)
         event(Intent.ACTION_POWER_DISCONNECTED)
         pass(10)
         val button = alert(R.string.alert_parking)!!.actions.single()
@@ -174,7 +177,8 @@ class DeckLinkServiceTest {
         assertNull(parkSeconds)
         assertNull(alert(R.string.alert_parking))
         event(Intent.ACTION_SCREEN_ON)
-        pass(3600)
+        sendUntilLive()
+        drive(3600)
         assertFalse(stopped)
 
         event(Intent.ACTION_SCREEN_OFF)
@@ -192,15 +196,16 @@ class DeckLinkServiceTest {
         service.get().onStartCommand(Intent(), 0, 2)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(20, parkSeconds)
+        assertNotNull(alert(R.string.alert_parking))
     }
 
     @Test
     fun `on battery from the start it runs as long as the screen is on`() {
-        start(plugged = false)
-        pass(3600)
+        startWithPhone(plugged = false)
+        drive(3600)
         assertFalse(stopped)
         event(Intent.ACTION_SCREEN_OFF)
-        pass(30)
+        drive(30)
         assertTrue(stopped)
     }
 
@@ -212,19 +217,125 @@ class DeckLinkServiceTest {
         assertTrue(stopped)
     }
 
+    private val phone = SendingPhone()
+
+    private fun startWithPhone(plugged: Boolean, intent: Intent? = Intent()) {
+        DeckLinkService.findSource = { PositionSource("AA", "Poco", phone) }
+        start(plugged, intent)
+    }
+
+    private fun drive(seconds: Int, speedMps: Float = 13.9f) = repeat(seconds) {
+        phone.sendPosition(speedMps)
+        pass(1)
+    }
+
+    /** While it hears nothing, the bridge hangs up and calls again, so the first position may go nowhere. */
+    private fun sendUntilLive() = repeat(30) {
+        if (DeckLinkService.state.value.signal == SignalState.LIVE) return@repeat
+        pass(1)
+        phone.sendPosition()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun makesSound(alert: Notification) = alert.groupAlertBehavior != Notification.GROUP_ALERT_SUMMARY &&
+        alert.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0
+
+    @Test
+    fun `end of the bridge is heard when the car still moves, and silent when it stands`() {
+        startWithPhone(plugged = true)
+        event(Intent.ACTION_POWER_DISCONNECTED)
+        drive(25)
+        drive(5, speedMps = 0f) // A red light is not the end of the drive.
+        assertTrue(makesSound(alert(R.string.alert_parked)!!))
+
+        event(Intent.ACTION_POWER_CONNECTED)
+        event(Intent.ACTION_POWER_DISCONNECTED)
+        drive(30, speedMps = 0f)
+        assertFalse(makesSound(alert(R.string.alert_parked)!!))
+    }
+
+    @Test
+    fun `end because of a dark screen leaves a silent message, as the map may still be in front`() {
+        start(plugged = false)
+        event(Intent.ACTION_SCREEN_OFF)
+        pass(30)
+        destroy()
+        assertFalse(makesSound(alert(R.string.alert_parked)!!))
+    }
+
+    @Test
+    fun `on battery it ends five minutes after the phone is gone, even if the map keeps the screen on`() {
+        startWithPhone(plugged = false)
+        drive(600)
+        assertFalse(stopped)
+        DeckLinkService.findSource = { PositionSource("BB", "Gone", outOfReach) }
+        service.get().onStartCommand(Intent(), 0, 2)
+        pass(299)
+        assertFalse(stopped)
+        pass(1)
+        assertTrue(stopped)
+    }
+
+    @Test
+    fun `power that went without a notice is found with the next battery reading`() {
+        start(plugged = true)
+        app.sendBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_PLUGGED, 0))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(30, parkSeconds)
+    }
+
+    private fun live() = DeckState(SignalState.LIVE, lastFix = FakePhone.FIX, phoneName = "Poco", sink = SinkResult.OK)
+
+    @Test
+    fun `restarted by the system during a drive, it says so when the phone stays away`() {
+        Alerts(app).onBridge(live()) // The process that was killed.
+        start(plugged = true, intent = null)
+        pass(14)
+        assertNull("the phone usually answers in a few seconds", alert(R.string.alert_signal_lost))
+        pass(1)
+        assertNotNull(alert(R.string.alert_signal_lost))
+    }
+
+    @Test
+    fun `restart in which the phone answers, or that had nothing to lose, makes no sound`() {
+        Alerts(app).onBridge(live())
+        startWithPhone(plugged = true, intent = null)
+        drive(20)
+        assertNull(alert(R.string.alert_signal_lost))
+        destroy()
+
+        DeckLinkService.findSource = { PositionSource("AA", "Poco", outOfReach) }
+        start(plugged = true, intent = null)
+        pass(60)
+        assertNull(alert(R.string.alert_signal_lost))
+    }
+
+    @Test
+    fun `warning about heat from a killed process does not stay for ever`() {
+        Alerts(app).onHeat(true)
+        start(plugged = true, intent = null)
+        assertNull(alert(R.string.alert_heat))
+    }
+
+    @Test
+    fun `tablet's own location switched off is not live, and is heard over the map`() {
+        startWithPhone(plugged = true)
+        drive(2)
+        TestProviders.locationOn = false
+        event(LocationManager.MODE_CHANGED_ACTION)
+        drive(1)
+        assertEquals(SignalState.WAITING, DeckLinkService.state.value.signal)
+        assertEquals(1, alerts.size)
+        TestProviders.locationOn = true
+        event(LocationManager.MODE_CHANGED_ACTION)
+        drive(1)
+        assertEquals(SignalState.LIVE, DeckLinkService.state.value.signal)
+        assertEquals(0, alerts.size)
+    }
+
     @Test
     fun `lost signal is announced once per loss, however often the phone answers in between`() {
-        val phone = SendingPhone()
-        DeckLinkService.findSource = { PositionSource("AA", "Poco", phone) }
-        start(plugged = true)
-
-        /** While it hears nothing, the bridge hangs up and calls again, so the first position may go nowhere. */
-        fun sendUntilLive() = repeat(30) {
-            if (DeckLinkService.state.value.signal == SignalState.LIVE) return@repeat
-            pass(1)
-            phone.sendPosition()
-            shadowOf(Looper.getMainLooper()).idle()
-        }
+        startWithPhone(plugged = true)
         pass(60)
         assertNull("nothing to lose yet", alert(R.string.alert_signal_lost))
 
@@ -311,9 +422,7 @@ class DeckLinkServiceTest {
 
     @Test
     fun `Bluetooth switched off while connected shows before the link is gone`() {
-        val phone = SendingPhone()
-        DeckLinkService.findSource = { PositionSource("AA", "Poco", phone) }
-        start(plugged = true)
+        startWithPhone(plugged = true)
         phone.sendPosition()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(SignalState.LIVE, DeckLinkService.state.value.signal)

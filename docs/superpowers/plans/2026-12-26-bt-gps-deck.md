@@ -53,10 +53,20 @@ Likely to bite in the car. The owning phase has the test.
    `ParkPolicyTest`: power that comes back while the engine starts cancels it.
 2. GPS is switched off or its permission removed on the phone while Bluetooth stays up: the deck says so and
    does not just freeze. (Phase 1)
+   `SenderTest`: GPS switched off or no longer permitted is in the next heartbeat. `BridgeTest`: state of the phone's
+   GPS arrives with the next heartbeat. `DeckScreenTest`: phone without GPS or without its permission is named, instead
+   of a frozen speed.
 3. Bluetooth is switched off and on again on either device: the bridge recovers without a restart. (Phase 1)
+   Tablet, `BridgeTest`: Bluetooth switched on again is tried at once; Bluetooth back on without a notice is found by the
+   next try. `DeckLinkServiceTest`: Bluetooth coming back is noticed at once. Phone, `SenderTest`: Bluetooth switched off
+   ends everything at once. `WakeUpTest`: chosen tablet that connects starts the service, other devices do not.
 4. The sender restarts and its sequence numbers begin at 0 again: new frames must not be taken for old
    ones. (Phase 0)
+   `SignalMonitorTest`: sender that restarts at zero is accepted on a new connection. `BridgeTest`: phone that restarted
+   is live again.
 5. Waiting at a red light: speed 0 with no bearing is a live position, not a lost one. (Phase 0)
+   `SignalMonitorTest`: standing still without a bearing stays live. `FrameCodecTest`: speed 0 at a red light is a
+   measured value, not a missing one.
 
 ---
 
@@ -276,13 +286,13 @@ class HeatPolicy { fun onTemperature(tenthsCelsius: Int): Boolean } // true: sho
 - Modify: `docs/DEVICE_CHECKLIST.md`, `README.md`, and code only for confirmed problems
 
 **Acceptance:**
-- [ ] A fresh read-only subagent reviews both apps as a strict Android reviewer: leaks over a two-hour trip, anything
+- [x] A fresh read-only subagent reviews both apps as a strict Android reviewer: leaks over a two-hour trip, anything
       that outlives the drive, reconnect deadlocks, and controls that distract. At most 2 rounds.
-- [ ] Every line of Review Focus has a passing test. Name the test next to it in this file.
-- [ ] `docs/DEVICE_CHECKLIST.md` covers, in order: phone setup (HyperOS autostart, battery "no restrictions", location
+- [x] Every line of Review Focus has a passing test. Name the test next to it in this file.
+- [x] `docs/DEVICE_CHECKLIST.md` covers, in order: phone setup (HyperOS autostart, battery "no restrictions", location
       "always"), tablet setup (developer options, mock location app, EMUI app launch set to manual), offline map
       download, first pairing, engine start, tunnel, parking, voice over AUX, and 20 minutes in the sun with
       temperature and memory noted (deck at most 80 MB PSS). It says to remove the tablet from a hot parked car.
-- [ ] Both release APKs build, and the pull request lists their size and permissions.
+- [x] Both release APKs build, and the pull request lists their size and permissions.
 
 **Out of scope:** new features and architecture changes. List ideas in the pull request.

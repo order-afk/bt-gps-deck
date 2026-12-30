@@ -66,7 +66,11 @@ import app.btgpsdeck.deck.ui.Label
 import app.btgpsdeck.deck.ui.LocalDeckColors
 import app.btgpsdeck.deck.ui.NIGHT
 import app.btgpsdeck.deck.ui.rememberNight
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Longer than a healthy phone needs to answer at the start of a drive. */
+private const val SCREEN_WAITS_MS = 2 * 60_000L
 
 /** The deck screen, and the screens around it that prepare a drive. */
 class MainActivity : ComponentActivity() {
@@ -190,8 +194,15 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Deck(state: DeckState, places: List<Place>, missing: Set<SetupItem>) {
         val tablet by DeckLinkService.tablet.collectAsState()
-        // On battery the screen may sleep, and that then ends the bridge. While nobody answers there is nothing to see.
-        val driving = tablet.plugged && state.signal != SignalState.NO_LINK
+        // On battery the screen may sleep, and that then ends the bridge. At home on the charger nobody answers, so the
+        // screen waits for the phone only for a while. Once it is dark, a phone that answers does not light it again.
+        val noLink = state.signal == SignalState.NO_LINK
+        val patient by produceState(true, noLink, tablet.plugged) {
+            value = true
+            delay(SCREEN_WAITS_MS)
+            value = false
+        }
+        val driving = tablet.plugged && (!noLink || patient)
         val view = LocalView.current
         DisposableEffect(driving || tablet.parkSeconds != null) {
             view.keepScreenOn = driving || tablet.parkSeconds != null

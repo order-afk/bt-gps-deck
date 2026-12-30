@@ -5,6 +5,7 @@
     <string name="channel_alerts">Uyarılar</string>
     <string name="alert_mock_lost">Harita artık konum almıyor</string>
     <string name="alert_mock_lost_text">BT GPS Tablet, sahte konum uygulaması olmaktan çıktı. Düzeltmek için dokun.</string>
+    <string name="alert_location_off_text">Tabletin konumu kapalı. Açmak için dokun.</string>
     <string name="alert_signal_lost">Sinyal kayboldu</string>
     <string name="alert_signal_lost_text">Haritadaki konum artık güncel değil. Telefondan yeni konum gelince düzelir.</string>
     <string name="alert_heat">Tablet çok ısındı</string>
@@ -29,6 +30,7 @@
     <string name="phone_silent">Telefon cevap vermiyor. Bluetooth ikisinde de açık olsun. Telefonda BT GPS Telefon\'u bir kez aç.</string>
     <string name="gps_disabled">Telefonda konum kapalı. Telefonda konumu aç.</string>
     <string name="gps_no_permission">Telefondaki uygulamanın konum izni yok. İzni \"Her zaman\" yap.</string>
+    <string name="location_off">Tabletin konumu kapalı, bu yüzden harita konum almıyor. Tablette konumu aç.</string>
     <string name="mock_not_allowed">Harita bu konumu göremiyor. Tablette Geliştirici seçenekleri &gt; Sahte konum uygulaması seç &gt; BT GPS Tablet.</string>
 
     <string name="speed_unit">km/sa</string>

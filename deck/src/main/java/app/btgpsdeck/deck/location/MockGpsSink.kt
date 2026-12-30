@@ -87,7 +87,7 @@ class MockGpsSink(
 
     private fun ifAllowed(action: () -> Unit): SinkResult = try {
         action()
-        SinkResult.OK
+        if (locationManager.isLocationEnabled) SinkResult.OK else SinkResult.LOCATION_OFF
     } catch (_: SecurityException) {
         SinkResult.NOT_ALLOWED
     }
