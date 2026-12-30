@@ -81,6 +81,11 @@
     <string name="radio_only_open">Bu uygulama yalnız kendi ekranından yönetiliyor.</string>
     <string name="radio_refused">%s buradan başlamadı. Uygulama, bildirim erişimi olmadan izin vermiyor olabilir: Tümü &gt; Kurulum.</string>
     <string name="radio_refused_with_access">%s başlamadı. Bildirim erişimini yeni verdiysen 5 dakika sonra dene, ya da uygulamayı aç.</string>
+    <string name="radio_refused_own">%s başlamadı. Yeniden dokun.</string>
+    <string name="radio_no_network">İnternet yok. Gelince devam eder.</string>
+    <string name="radio_no_network_short">İnternet yok</string>
+    <string name="radio_station_silent_short">İstasyon susuyor</string>
+    <string name="radio_station_silent">İstasyon cevap vermiyor. Yeniden deneniyor.</string>
     <string name="radio_not_started">%s kendiliğinden başlamadı. Radyoyu buradan başlat.</string>
     <string name="radio_not_started_over_map">Radyo başlamadı. Ana ekrandan radyo uygulamasını aç.</string>
     <string name="radio_removed">Seçtiğin radyo uygulaması artık yüklü değil.</string>
@@ -149,7 +154,7 @@
     <string name="player_choose">Müzik uygulamasını seç</string>
     <string name="setup_radio">Radyo (istersen)</string>
     <string name="radio_app">Radyo uygulaması</string>
-    <string name="radio_app_help">Seçtiğin uygulama \"Müzik\"in yanında \"Radyo\" olarak çıkar. Bazısı istasyonlarını gösterir, bazısı yalnız düğmelere cevap verir, bazısı da yalnız açılır. Gerçek FM ancak tableti yapanın kendi radyo uygulamasıyla olur. Aradığın listede yoksa diğer uygulamaları da göster.</string>
+    <string name="radio_app_help">Seçtiğin uygulama \"Müzik\"in yanında \"Radyo\" olarak çıkar. BT GPS Radyo yüklüyse kendiliğinden seçilir ve internetten çalar. Bazısı istasyonlarını gösterir, bazısı yalnız düğmelere cevap verir, bazısı da yalnız açılır. Gerçek FM ancak tableti yapanın kendi radyo uygulamasıyla olur. Aradığın listede yoksa diğer uygulamaları da göster.</string>
     <string name="radio_none">Radyo yok</string>
     <string name="radio_now">Radyo uygulaması: %s</string>
     <string name="radio_choose">Radyo uygulamasını seç</string>

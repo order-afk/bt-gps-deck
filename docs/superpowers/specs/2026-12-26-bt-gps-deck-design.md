@@ -65,7 +65,8 @@ real GPS, 1 Hz  -- Bluetooth RFCOMM -->  checks, filters, shows state
 
 - **The tablet calls, the phone answers. [call]** The deck retries while the car has power. The phone
   runs nothing between trips; the incoming Bluetooth link wakes it.
-- **Neither app has the `INTERNET` permission.** This is checked on the built APKs. It is why there is
+- **Neither app has the `INTERNET` permission.** (The third app, `:radio`, came on 2026-12-30 and has it. It knows no
+  position: see "As built: the own radio" in the [look of the deck](2026-12-30-horizon-design.md).) This is checked on the built APKs. It is why there is
   no Wi-Fi fallback: a TCP socket would need that permission.
 - **Paired devices only**, over a secure RFCOMM channel. The position goes nowhere else.
 - **No shared clock.** The sender states how old a fix is in milliseconds. The deck adds the time since it

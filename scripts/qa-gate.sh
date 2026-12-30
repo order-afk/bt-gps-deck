@@ -28,9 +28,15 @@ check_apk() {
     echo "$apk"
     "$aapt2" dump permissions "$apk" > "$out/permissions"
     sed -n "s/^uses-permission.*name='\([^']*\)'.*/  \1/p" "$out/permissions"
-    if grep -q "'android\.permission\.INTERNET'" "$out/permissions"; then
-        fail "android.permission.INTERNET"
+    # The app that knows where the driver is must not be online, and the one that is online must not know it.
+    local forbidden="INTERNET"
+    if [[ "$3" == radio ]]; then
+        forbidden="ACCESS_[A-Z_]*LOCATION|BLUETOOTH[A-Z_]*|NEARBY_WIFI_DEVICES"
     fi
+    local found
+    while read -r found; do
+        fail "$found"
+    done < <(grep -oE "'android\.permission\.($forbidden)'" "$out/permissions" | tr -d "'" | sort -u)
 
     unzip -q "$apk" 'classes*.dex' -d "$out"
     # A class name is stored in a dex file as plain text, like Lcom/google/firebase/FirebaseApp;
@@ -42,9 +48,9 @@ check_apk() {
 }
 
 # Release is what ships, debug is what gets installed from CI.
-for app in phone deck; do
-    check_apk "$app/build/outputs/apk/release/$app-release-unsigned.apk" "$app-release"
-    check_apk "$app/build/outputs/apk/debug/$app-debug.apk" "$app-debug"
+for app in phone deck radio; do
+    check_apk "$app/build/outputs/apk/release/$app-release-unsigned.apk" "$app-release" "$app"
+    check_apk "$app/build/outputs/apk/debug/$app-debug.apk" "$app-debug" "$app"
 done
 
 if ((failed)); then

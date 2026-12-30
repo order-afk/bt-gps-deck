@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.btgpsdeck.core.Light
+import app.btgpsdeck.core.OwnRadio.Trouble
 import app.btgpsdeck.deck.R
 import app.btgpsdeck.deck.music.Radio
 import app.btgpsdeck.deck.music.Reach
@@ -63,6 +64,8 @@ internal fun RadioBlock(radio: Radio, palette: Palette, modifier: Modifier, acti
         ) {
             val line = when {
                 radio.starting -> stringResource(R.string.music_starting)
+                radio.trouble == Trouble.NO_NETWORK -> stringResource(R.string.radio_no_network_short)
+                radio.trouble == Trouble.STATION -> stringResource(R.string.radio_station_silent_short)
                 radio.title != null -> radio.name
                 else -> stringResource(R.string.radio)
             }
@@ -96,15 +99,31 @@ internal fun RadioScreen(radio: Radio, outlook: Outlook, light: Light, actions: 
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 val rest = Modifier.weight(1f).fillMaxWidth()
                 if (radio.reach == Reach.STATIONS) Stations(radio, palette, lit, rest, actions.radio.tune) else Words(radio, palette, rest)
-                if (radio.refused != null) {
-                    val text = if (radio.hasAccess) R.string.radio_refused_with_access else R.string.radio_refused
+                val problem = problemOf(radio)
+                if (problem != null) {
                     val place = Modifier.padding(horizontal = 32.dp, vertical = 16.dp)
-                    Label(stringResource(text, radio.refused.name), palette.onGround, 32.sp, place, FontWeight.Bold, maxLines = 3)
+                    Label(problem, palette.onGround, 32.sp, place, FontWeight.Bold, maxLines = 3)
                 }
                 Keys(radio, palette, lit, actions.radio)
             }
         }
     }
+}
+
+/** Null: none that the driver has to know about. */
+@Composable
+private fun problemOf(radio: Radio): String? = when {
+    radio.refused != null -> {
+        val text = when {
+            radio.isOwn -> R.string.radio_refused_own
+            radio.hasAccess -> R.string.radio_refused_with_access
+            else -> R.string.radio_refused
+        }
+        stringResource(text, radio.refused.name)
+    }
+    radio.trouble == Trouble.NO_NETWORK -> stringResource(R.string.radio_no_network)
+    radio.trouble == Trouble.STATION -> stringResource(R.string.radio_station_silent)
+    else -> null
 }
 
 /** Covers, like the places. The one that plays looks like the button that plays it. */

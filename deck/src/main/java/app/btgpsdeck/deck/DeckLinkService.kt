@@ -24,6 +24,7 @@ import app.btgpsdeck.deck.link.Bridge
 import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.location.MockGpsSink
+import app.btgpsdeck.deck.music.RadioRemote
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val NOTIFICATION_ID = 1
 private const val CHANNEL_ID = "bridge"
@@ -53,6 +55,9 @@ private const val MOVING_MPS = 2f
 
 /** The phone usually answers within a few seconds. */
 private const val RESTART_GRACE_MS = 15_000L
+
+/** The bridge does not go on for a radio that does not answer. */
+private const val RADIO_PAUSES_WITHIN_MS = 5000L
 
 /** Keeps the bridge running while the map is in front, and ends it when the drive is over. */
 class DeckLinkService : Service() {
@@ -238,10 +243,12 @@ class DeckLinkService : Service() {
         mutableTablet.value = mutableTablet.value.copy(parkSeconds = null)
     }
 
-    private fun end(reason: String) {
+    private suspend fun end(reason: String) {
         log("the drive is over: $reason")
-        // Not if the deck was opened in this very moment: onStartCommand is then about to run again.
-        stopSelfResult(lastStartId)
+        val startId = lastStartId
+        withTimeoutOrNull(RADIO_PAUSES_WITHIN_MS) { RadioRemote(this@DeckLinkService).pauseForGood() }
+        // Not if the deck was opened meanwhile: onStartCommand has then run again, or is about to.
+        stopSelfResult(startId)
     }
 
     private fun onTemperature(tenths: Int) {

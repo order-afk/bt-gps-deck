@@ -1,5 +1,7 @@
 package app.btgpsdeck.deck.music
 
+import app.btgpsdeck.core.OwnRadio.Trouble
+
 /** How far the chosen radio app lets others in. */
 internal enum class Reach {
     /** It tells its stations, and takes keys too. */
@@ -31,4 +33,8 @@ internal data class Radio(
     val refused: Station? = null,
     /** Android lets this app see what plays. Without it some apps do not start a station for it. */
     val hasAccess: Boolean = false,
+    /** It belongs to this deck, and needs no access. */
+    val isOwn: Boolean = false,
+    /** It is on, but nothing is heard, and it goes on trying. Only the own one tells. */
+    val trouble: Trouble? = null,
 )

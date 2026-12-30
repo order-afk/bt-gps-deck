@@ -3,6 +3,8 @@ package app.btgpsdeck.deck.music
 import android.app.Application
 import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.pm.PackageInfo
+import android.content.pm.Signature
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaMetadata
@@ -10,11 +12,14 @@ import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Bundle
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.KeyEvent.KEYCODE_MEDIA_NEXT
 import android.view.KeyEvent.KEYCODE_MEDIA_PAUSE
 import android.view.KeyEvent.KEYCODE_MEDIA_PLAY
+import app.btgpsdeck.core.OwnRadio
+import app.btgpsdeck.core.OwnRadio.Trouble
 import app.btgpsdeck.deck.eventLog
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -375,6 +380,106 @@ class SoundRemoteTest {
         assertNull(sound.radio.chosen)
         heard(true)
         assertEquals(Music(playing = true), sound.music.music.value)
+    }
+
+    private fun sign(name: String, signature: String) {
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(name, "Main"))
+        val info: PackageInfo = shadowOf(app.packageManager).getInternalMutablePackageInfo(name)
+        @Suppress("DEPRECATION")
+        info.signatures = arrayOf(Signature(signature))
+        info.applicationInfo!!.nonLocalizedLabel = name
+    }
+
+    /** The radio that belongs to the deck, installed next to it. */
+    private fun installOwn(signature: String = "aa") {
+        sign(app.packageName, "aa")
+        sign(OwnRadio.PACKAGE, signature)
+    }
+
+    @Test
+    fun `own radio is used if nothing else was chosen, and none stays none`() = runTest {
+        installOwn()
+        val untouched = PlayerChoice(app, PlayerChoice.RADIO)
+        assertEquals(OwnRadio.PACKAGE, untouched.load())
+        assertNull("it is no choice for the music", PlayerChoice(app).load())
+        start(radio = FM)
+        assertEquals(FM, sound.radio.chosen)
+        sound.chooseRadio(null)
+        assertNull(sound.radio.chosen)
+        sound.chooseRadio(FM)
+        shadowOf(app.packageManager).removePackage(FM)
+        assertFalse(sound.toggleRadio())
+        assertEquals("instead of the removed one", OwnRadio.PACKAGE, sound.radio.chosen)
+        installOwn(signature = "bb")
+        assertNull("somebody else took its name", PlayerChoice(app, PlayerChoice.RADIO).load())
+    }
+
+    @Test
+    fun `own radio says why nothing is heard, and stays on meanwhile`() = runTest {
+        installOwn()
+        offersStations()
+        start(radio = OwnRadio.PACKAGE)
+        browse()
+        val worked = async { sound.play(TRT) }
+        runCurrent()
+        val controller = linked()
+        ReflectionHelpers.setField(controller, "mPackageName", OwnRadio.PACKAGE)
+        fun tellsTrouble(name: String?) {
+            val extras = Bundle().apply { putString(OwnRadio.TROUBLE, name) }
+            shadowOf(controller).callbacks.toList().forEach { it.onExtrasChanged(extras) }
+            idle()
+        }
+        tells(controller, TRT)
+        tells(controller, PlaybackState.STATE_BUFFERING)
+        assertTrue("a tap in a tunnel counts", worked.await())
+        assertTrue(radio.isOwn)
+        assertNull(radio.trouble)
+        tellsTrouble("NO_NETWORK")
+        assertEquals(Trouble.NO_NETWORK to true, radio.trouble to radio.playing)
+        assertEquals(TRT.id, radio.station)
+        tellsTrouble("STATION")
+        assertEquals(Trouble.STATION, radio.trouble)
+        tellsTrouble("from the future")
+        assertNull(radio.trouble)
+        tellsTrouble("STATION")
+        tells(controller, PlaybackState.STATE_PAUSED)
+        assertNull("a paused radio has none", radio.trouble)
+    }
+
+    private fun TestScope.endOfDrive(): RadioRemote {
+        fun note(key: KeyEvent) { if (key.action == KeyEvent.ACTION_DOWN) sent += key.keyCode }
+        return RadioRemote(app, fm, { _, id -> tuned += id }) { _, key -> note(key) }
+    }
+
+    @Test
+    fun `end of the drive pauses the own radio, also while it waits for the network`() = runTest {
+        installOwn()
+        offersStations()
+        start(radio = OwnRadio.PACKAGE)
+        sound.stop()
+        grant()
+        val controller = session(OwnRadio.PACKAGE)
+        shadowOf(controller).setPlaybackState(playback(PlaybackState.STATE_BUFFERING))
+        val pausing = launch { endOfDrive().pauseForGood() }
+        runCurrent()
+        assertEquals(listOf(KEYCODE_MEDIA_PAUSE), sent)
+        tells(controller, PlaybackState.STATE_PAUSED)
+        assertTrue(pausing.isCompleted)
+        assertTrue("pause at the end of the drive to ${OwnRadio.PACKAGE} worked" in app.eventLog().read())
+
+        endOfDrive().pauseForGood()
+        assertEquals("it is paused already", 1, sent.size)
+    }
+
+    @Test
+    fun `end of the drive wakes no other radio for nothing`() = runTest {
+        offersStations()
+        start(radio = FM)
+        sound.stop()
+        val before = fm.connections
+        endOfDrive().pauseForGood()
+        assertEquals(before, fm.connections)
+        assertTrue(sent.isEmpty())
     }
 
     @Test

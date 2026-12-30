@@ -1,7 +1,8 @@
 # bt-gps-deck
 
-Two Android apps. `:phone` sends the phone's GPS over Bluetooth. `:deck` receives it on a tablet without
-GPS and hands it to Organic Maps. `:core` is the shared pure Kotlin.
+Three Android apps. `:phone` sends the phone's GPS over Bluetooth. `:deck` receives it on a tablet without
+GPS and hands it to Organic Maps. `:radio` is optional and plays internet radio for the deck. `:core` is the
+shared pure Kotlin.
 
 - Design and exact values: `docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md`
 - Phases: `docs/superpowers/plans/2026-12-26-bt-gps-deck.md`
@@ -13,7 +14,8 @@ If the code and the design disagree, say so instead of picking one silently.
 
 ## Must always hold
 
-- Neither app may have the `INTERNET` permission. No Google Play services, Firebase or analytics.
+- Only `:radio` may have the `INTERNET` permission, and it may ask for no location and no Bluetooth. `:phone` and
+  `:deck` never get it. No Google Play services, Firebase or analytics in any of the three.
 - The deck is for every tablet without GPS from Android 10 on. The one it must always work on is a Huawei MatePad T8: Android 10 (API 29), EMUI 10.1, 2 GB RAM, 1280x800 landscape.
   Every API above 29 needs a guard or an older alternative there.
 - The sender runs on a Poco X7 Pro with HyperOS, which kills background apps. Treat that as normal.

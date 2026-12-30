@@ -14,7 +14,7 @@ it happened. They hold times, drops and what woke the phone, never a position. D
 Use the `debug-apks` download of the latest CI run.
 
 - [ ] `phone-debug.apk` on the Poco X7 Pro and `deck-debug.apk` on the MatePad T8, both over the old ones, without
-      uninstalling. The chosen phone, the places and the mock location choice are still there.
+      uninstalling. The chosen phone, the places and the mock location choice are still there. `radio-debug.apk` comes later, in section 5.
 
 ## 2. Phone (at home)
 
@@ -126,6 +126,40 @@ Wait for "Canlı" before each of them.
 - [ ] Transistor, with some stations saved in it: its stations are large tiles, and a tap starts one, also without notification
       access. Internet through the phone is enough.
 - [ ] Remove the chosen radio app, open the deck: no radio is left, and the music works as before.
+
+### The own radio, BT GPS Radyo (optional)
+
+The tablet needs internet through the phone. None of this has run on a device or an emulator yet.
+
+At home:
+
+- [ ] Install `radio-debug.apk` from the same `debug-apks`. Change nothing in the setup of the deck. If no other radio app was
+      chosen, "Tümü" now has "Radyo" by itself, with five stations as tiles.
+- [ ] **Switch notification access off for this step:** a tap on a station starts it. Each of the five plays. Note any that does not.
+- [ ] Open BT GPS Radyo. Search "Kral FM", add it, move it to the top, remove another one. The deck shows the same after "Radyo" is
+      opened again. Every station shows its kbit/s and MB per hour.
+- [ ] Find and add a station whose address begins with `http:`, and one with HLS. Both play.
+- [ ] Pause, wait 30 s, play: it is live, not where it stopped. Compare with the same station on the phone.
+- [ ] Pause and wait a minute: the notification of the radio is gone. With a computer, `adb shell dumpsys activity services
+      app.btgpsdeck.radio` shows no service, and `adb shell dumpsys power` no wake lock of it. A tap on a station still starts it.
+- [ ] Memory while it plays: ____ MB, from `adb shell dumpsys meminfo app.btgpsdeck.radio`, the number next to `TOTAL`. Organic Maps
+      stays as smooth as without the radio.
+- [ ] Screen off or the map in front for 20 minutes: it plays on. If EMUI ends it, open "Uygulama başlatma" in the settings, switch
+      BT GPS Radyo to manual and allow all three. Note whether that was needed.
+- [ ] "Radyo yok" in the setup: "Radyo" is gone, also after a restart. Then choose BT GPS Radyo again.
+- [ ] Switch mobile data off on the phone and leave its hotspot on: within a minute the deck says "İnternet yok". Switch it on: the
+      radio goes on by itself. Note the seconds: ____.
+
+On the road:
+
+- [ ] **Data per hour:** note the phone's data counter for the tablet, or for the hotspot, before and after an hour of TRT FM:
+      ____ MB. About 58 are expected.
+- [ ] **Through a tunnel:** it goes silent, says "İnternet yok" and not that the station is dead, and goes on by itself behind it.
+      Note the length of the tunnel and the seconds until it plays: ____.
+- [ ] **Directions over the radio**, while Organic Maps guides: the radio is silent while it speaks, every word is understood, and the
+      radio comes back at once. If it plays on under the voice, Organic Maps does not ask Android for the sound: send the log.
+- [ ] A call on the tablet or music in another app: the radio pauses and stays paused.
+- [ ] Switch the engine off: when the bridge ends after 30 s, the radio is paused, also if it was waiting for the network then.
 
 ### Buttons over the map (optional)
 

@@ -8,10 +8,12 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
+import app.btgpsdeck.core.OwnRadio
 import app.btgpsdeck.core.cover.CoverSeed
 
 /**
@@ -27,6 +29,10 @@ internal class Player(
 
     /** The app's own name for what it plays, if it gives one. A station has the same one in the app's list. */
     var mediaId: String? = controller.metadata?.mediaId()
+        private set
+
+    /** Only from the own radio: what others put there is none of our business. */
+    var trouble: OwnRadio.Trouble? = troubleIn(controller.extras)
         private set
 
     val name: String? = context.nameOfApp(controller.packageName)
@@ -58,6 +64,11 @@ internal class Player(
             onChange()
         }
 
+        override fun onExtrasChanged(extras: Bundle?) {
+            trouble = troubleIn(extras)
+            onChange()
+        }
+
         override fun onSessionDestroyed() = onClosed()
     }
 
@@ -66,6 +77,12 @@ internal class Player(
     }
 
     fun close() = controller.unregisterCallback(callback)
+
+    private fun troubleIn(extras: Bundle?): OwnRadio.Trouble? {
+        if (controller.packageName != OwnRadio.PACKAGE) return null
+        val name = extras?.getString(OwnRadio.TROUBLE)
+        return OwnRadio.Trouble.entries.find { it.name == name }
+    }
 }
 
 /** The sessions of all apps, which Android only shows with [MusicAccess]. */

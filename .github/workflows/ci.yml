@@ -29,6 +29,7 @@ jobs:
           path: |
             phone/build/outputs/apk/debug/phone-debug.apk
             deck/build/outputs/apk/debug/deck-debug.apk
+            radio/build/outputs/apk/debug/radio-debug.apk
           if-no-files-found: error
 
   # The very APK that gets installed plays its drive, and Organic Maps from its own site has to follow it.
