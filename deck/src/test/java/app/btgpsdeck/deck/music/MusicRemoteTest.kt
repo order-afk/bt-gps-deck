@@ -36,7 +36,8 @@ class MusicRemoteTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val audio = shadowOf(app.getSystemService(AudioManager::class.java))
     private val sessions = shadowOf(app.getSystemService(MediaSessionManager::class.java))
-    private val remote = MusicRemote(app)
+    private val sent = mutableListOf<Pair<MediaController, Int>>()
+    private val remote = MusicRemote(app) { player, key -> if (key.action == KeyEvent.ACTION_DOWN) sent += player to key.keyCode }
 
     @After
     fun tearDown() = remote.stop()
@@ -82,9 +83,31 @@ class MusicRemoteTest {
         assertTrue(remote.toggle())
         remote.next()
         remote.previous()
+        // Never the one key for both: Media3, which most players are built with, drops it when it comes from another app.
         assertEquals(
-            listOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS), keys(),
+            listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS), keys(),
         )
+    }
+
+    @Test
+    fun `with access the keys go to the player that is shown`() = runTest {
+        grant()
+        val paused = player(PlaybackState.STATE_PAUSED, song("Dün"))
+        val playing = player(PlaybackState.STATE_PLAYING, song("Bugün"))
+        remote.start()
+        assertTrue(remote.toggle())
+        remote.next()
+        shadowOf(playing).executeOnPlaybackStateChanged(playback(PlaybackState.STATE_STOPPED))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("nobody answers in this test", remote.toggle())
+        assertEquals(
+            listOf(
+                playing to KeyEvent.KEYCODE_MEDIA_PAUSE, playing to KeyEvent.KEYCODE_MEDIA_NEXT,
+                paused to KeyEvent.KEYCODE_MEDIA_PLAY,
+            ),
+            sent,
+        )
+        assertTrue(keys().isEmpty())
     }
 
     @Test
@@ -94,7 +117,7 @@ class MusicRemoteTest {
         runCurrent()
         assertTrue(remote.music.value.starting)
         assertTrue(remote.toggle())
-        assertEquals("only one key", listOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE), keys())
+        assertEquals("only one key", listOf(KeyEvent.KEYCODE_MEDIA_PLAY), keys())
         heard(AudioAttributes.USAGE_MEDIA)
         assertTrue(answered.await())
         assertEquals(Music(playing = true), remote.music.value)

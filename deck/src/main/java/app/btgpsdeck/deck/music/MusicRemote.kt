@@ -27,12 +27,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val ANSWER_WITHIN_MS = 4000L
 
 /**
- * Commands whatever plays on the tablet, and plays nothing itself. With [MusicAccess] it knows the players and what they
- * play. Without it, its commands are the keys of a headset, which Android sends to the player that was heard last.
+ * Commands whatever plays on the tablet, and plays nothing itself. Its commands are the keys of a headset. With
+ * [MusicAccess] it knows the players and what they play. Without it, Android sends the keys to the one that was heard last.
  *
  * Only for the main thread. It listens between [start] and [stop], which is while the deck can be seen.
  */
-internal class MusicRemote(private val context: Context) {
+internal class MusicRemote(
+    private val context: Context,
+    private val send: (MediaController, KeyEvent) -> Unit = { player, key -> player.dispatchMediaButtonEvent(key) },
+) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val sessions = context.getSystemService(MediaSessionManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -102,32 +105,36 @@ internal class MusicRemote(private val context: Context) {
 
     /** Pause or play. False: nothing plays, and no player has answered. */
     suspend fun toggle(): Boolean {
-        val controls = current()?.controller?.transportControls
         if (music.value.playing) {
-            controls?.pause() ?: press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            press(KeyEvent.KEYCODE_MEDIA_PAUSE)
             return true
         }
-        // A second tap would pause what the first one is just starting.
+        // A second tap would ask a player that is just starting once more.
         if (music.value.starting) return true
         mutableMusic.update { it.copy(starting = true) }
         try {
-            controls?.play() ?: press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            press(KeyEvent.KEYCODE_MEDIA_PLAY)
             return withTimeoutOrNull(ANSWER_WITHIN_MS) { music.first { it.playing } } != null
         } finally {
             mutableMusic.update { it.copy(starting = false) }
         }
     }
 
-    fun next() {
-        current()?.controller?.transportControls?.skipToNext() ?: press(KeyEvent.KEYCODE_MEDIA_NEXT)
-    }
+    fun next() = press(KeyEvent.KEYCODE_MEDIA_NEXT)
 
-    fun previous() {
-        current()?.controller?.transportControls?.skipToPrevious() ?: press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-    }
+    fun previous() = press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
-    private fun press(key: Int) {
-        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) audio.dispatchMediaKeyEvent(KeyEvent(action, key))
+    /**
+     * Always as a key, and never with `transportControls` or the one key for play and pause. Players that are built with
+     * Media3 silently drop those two from an app without notification access, and remember that for minutes after it got
+     * it. They take these keys from everybody, as a headset has no permissions either.
+     */
+    private fun press(code: Int) {
+        val player = current()?.controller
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val key = KeyEvent(action, code)
+            if (player != null) send(player, key) else audio.dispatchMediaKeyEvent(key)
+        }
     }
 
     /** Keeps the last answers, as each question to a player would copy its cover again. */
