@@ -168,6 +168,17 @@ class DeckScreenTest {
     }
 
     @Test
+    fun `phone without GPS or without its permission is named, instead of a frozen speed`() {
+        show()
+        // The position before it is still fresh for a few seconds.
+        compose.runOnUiThread { scene = Scene("off", LIVE.copy(phoneGps = GpsState.DISABLED)) }
+        compose.onNodeWithText("Telefonda konum kapalı", substring = true).assertExists()
+        compose.onNodeWithText("72").assertDoesNotExist()
+        compose.runOnUiThread { scene = Scene("no permission", LIVE.copy(phoneGps = GpsState.NO_PERMISSION)) }
+        compose.onNodeWithText("konum izni yok", substring = true).assertExists()
+    }
+
+    @Test
     fun `speed is shown in kilometers per hour, as unknown, or not at all`() {
         show()
         compose.onNodeWithText("72").assertExists()

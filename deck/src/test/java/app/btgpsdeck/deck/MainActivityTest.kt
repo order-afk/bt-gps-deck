@@ -9,10 +9,12 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Looper
+import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.view.View
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.core.view.allViews
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -129,6 +132,35 @@ class MainActivityTest {
             compose.onNodeWithText(app.getString(R.string.phone_silent)).assertDoesNotExist()
             compose.mainClock.advanceTimeBy(3000)
             compose.onNodeWithText(app.getString(R.string.phone_silent)).assertIsDisplayed()
+        }
+        service.destroy()
+    }
+
+    @Test
+    fun `on the charger the screen stays on for two minutes while the phone is looked for`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        app.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_PLUGGED, 1))
+        val service = Robolectric.buildService(DeckLinkService::class.java, Intent()).create().startCommand(0, 1)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            fun keptOn(): Boolean {
+                compose.waitForIdle()
+                var on = false
+                it.onActivity { activity -> on = activity.window.decorView.allViews.any(View::getKeepScreenOn) }
+                return on
+            }
+            compose.mainClock.advanceTimeBy(118_000)
+            assertEquals(true, keptOn())
+            compose.mainClock.advanceTimeBy(4000)
+            assertEquals(false, keptOn())
+
+            // The next drive, with the deck still in front.
+            for (action in listOf(Intent.ACTION_POWER_DISCONNECTED, Intent.ACTION_POWER_CONNECTED)) {
+                app.sendBroadcast(Intent(action))
+                shadowOf(Looper.getMainLooper()).idle()
+                compose.waitForIdle()
+            }
+            assertNull(DeckLinkService.tablet.value.parkSeconds)
+            assertEquals(true, keptOn())
         }
         service.destroy()
     }

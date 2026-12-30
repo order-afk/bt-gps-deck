@@ -170,6 +170,7 @@ private fun help(state: DeckState): Int? {
     return when {
         state.bluetoothOff -> R.string.bluetooth_off_hint
         state.sink == SinkResult.NOT_ALLOWED -> R.string.mock_not_allowed
+        state.sink == SinkResult.LOCATION_OFF -> R.string.location_off
         state.phoneGps == GpsState.DISABLED -> R.string.gps_disabled
         state.phoneGps == GpsState.NO_PERMISSION -> R.string.gps_no_permission
         silent -> R.string.phone_silent

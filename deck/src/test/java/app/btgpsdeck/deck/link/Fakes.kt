@@ -91,8 +91,8 @@ class SendingPhone : PhoneTransport {
         }
     }
 
-    fun sendPosition() {
-        val frame = Frame.Position(seq++, SystemClock.elapsedRealtime(), FakePhone.FIX)
+    fun sendPosition(speedMps: Float = 13.9f) {
+        val frame = Frame.Position(seq++, SystemClock.elapsedRealtime(), FakePhone.FIX.copy(speedMps = speedMps))
         incoming.trySend(FrameEncoder.encode(frame))
     }
 }

@@ -16,4 +16,7 @@ enum class SinkResult {
 
     /** This app is not chosen as the mock location app in the developer options. */
     NOT_ALLOWED,
+
+    /** The tablet's own location is switched off. Android then takes positions without a word and gives them to nobody. */
+    LOCATION_OFF,
 }
