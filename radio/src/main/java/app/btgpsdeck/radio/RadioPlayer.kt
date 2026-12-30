@@ -1,3 +1,5 @@
+@file:OptIn(UnstableApi::class)
+
 package app.btgpsdeck.radio
 
 import android.content.Context
@@ -40,7 +42,6 @@ internal fun Station.toItem(): MediaItem = MediaItem.Builder().setMediaId(id).se
  *
  * Only for the main thread.
  */
-@OptIn(UnstableApi::class)
 internal class RadioPlayer(
     private val context: Context,
     private val favorites: Favorites,
