@@ -20,18 +20,24 @@
     <string name="stopped">Bağlantı kapalı</string>
     <string name="connect">Bağlan</string>
     <string name="bluetooth_off">Tabletin Bluetooth\'u kapalı</string>
-    <string name="bluetooth_off_hint">Tabletin Bluetooth\'unu aç. Telefon sonra kendiliğinden bağlanır.</string>
+    <string name="bluetooth_off_hint">Bluetooth\'u aç. Telefon sonra kendiliğinden bağlanır.</string>
     <string name="signal_no_link">Telefon aranıyor…</string>
     <string name="signal_waiting">Bağlandı, konum bekleniyor</string>
     <string name="signal_live">Canlı</string>
     <string name="signal_warning">Konum gecikiyor</string>
     <string name="signal_lost">Sinyal kayboldu</string>
 
-    <string name="phone_silent">Telefon cevap vermiyor. Bluetooth ikisinde de açık olsun. Telefonda BT GPS Telefon\'u bir kez aç.</string>
-    <string name="gps_disabled">Telefonda konum kapalı. Telefonda konumu aç.</string>
-    <string name="gps_no_permission">Telefondaki uygulamanın konum izni yok. İzni \"Her zaman\" yap.</string>
-    <string name="location_off">Tabletin konumu kapalı, bu yüzden harita konum almıyor. Tablette konumu aç.</string>
-    <string name="mock_not_allowed">Harita bu konumu göremiyor. Tablette Geliştirici seçenekleri &gt; Sahte konum uygulaması seç &gt; BT GPS Tablet.</string>
+    <string name="signal_lost_hint">Yeni konum gelince kendiliğinden düzelir.</string>
+    <string name="phone_silent">Telefon cevap vermiyor</string>
+    <string name="phone_silent_hint">Bluetooth ikisinde de açık olsun. Telefonda BT GPS Telefon\'u bir kez aç.</string>
+    <string name="gps_disabled">Telefonda konum kapalı</string>
+    <string name="gps_disabled_hint">Telefonda konumu aç.</string>
+    <string name="gps_no_permission">Telefonda konum izni yok</string>
+    <string name="gps_no_permission_hint">Telefondaki uygulamanın konum iznini \"Her zaman\" yap.</string>
+    <string name="location_off">Tabletin konumu kapalı</string>
+    <string name="location_off_hint">Bu yüzden harita konum almıyor. Tablette konumu aç.</string>
+    <string name="mock_not_allowed">Harita konumu göremiyor</string>
+    <string name="mock_not_allowed_hint">Tablette Geliştirici seçenekleri &gt; Sahte konum uygulaması seç &gt; BT GPS Tablet.</string>
 
     <string name="speed_unit">km/sa</string>
     <string name="tablet_temperature">Tablet %d °C</string>
@@ -50,7 +56,14 @@
     <string name="back">Geri</string>
     <string name="cannot_open">Bu ekran burada açılmıyor. Tabletin Ayarlar\'ından elle bul.</string>
 
-    <string name="open_map">Haritayı aç</string>
+    <string name="open_map">Harita</string>
+    <string name="everything">Tümü</string>
+    <string name="missing_count">%d eksik</string>
+    <string name="go_home">Ana ekran</string>
+    <string name="apps">Uygulamalar</string>
+    <string name="tablet_settings">Tablet ayarları</string>
+    <string name="cannot_open_app">Bu uygulama açılmadı.</string>
+    <string name="add_place">Yer ekle</string>
     <string name="edit_places">Yer ekle veya sil</string>
     <string name="home">Ev</string>
     <string name="place_name">Yerin adı</string>
@@ -94,6 +107,8 @@
     <string name="setup_battery_help">Android, harita öndeyken bu uygulamayı durdurabilir.</string>
     <string name="setup_battery_button">Pil kısıtlamasını kaldır</string>
 
+    <string name="setup_now">Şu an</string>
+    <string name="chosen_phone">Telefon: %s</string>
     <string name="setup_by_hand">Bu uygulamanın okuyamadığı ayarlar</string>
     <string name="setup_app_launch">Ayarlar\'da \"Uygulama başlatma\" diye ara, BT GPS Tablet\'i elle yönetime al ve üç anahtarı da aç. Yoksa EMUI bu uygulamayı yolda kapatabilir.</string>
     <string name="setup_app_launch_button">Ayarları aç</string>

@@ -5,8 +5,9 @@ GPS and hands it to Organic Maps. `:core` is the shared pure Kotlin.
 
 - Design and exact values: `docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md`
 - Phases: `docs/superpowers/plans/2026-12-26-bt-gps-deck.md`
+- Look and layout of the deck (Horizon): `docs/superpowers/specs/2026-12-30-horizon-design.md`
 
-Read both before you start. Do one phase per session, on its own branch, and end with a pull request.
+Read them before you start. Do one phase per session, on its own branch, and end with a pull request.
 If the code and the design disagree, say so instead of picking one silently.
 
 ## Must always hold

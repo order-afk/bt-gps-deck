@@ -1,5 +1,6 @@
 package app.btgpsdeck.deck
 
+import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.Application
 import android.bluetooth.BluetoothAdapter
@@ -39,6 +40,7 @@ import app.btgpsdeck.deck.link.SendingPhone
 import app.btgpsdeck.deck.location.TestProviders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -83,7 +85,9 @@ class MainActivityTest {
         assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
 
         ActivityScenario.launch(MainActivity::class.java).use {
+            sign(R.string.everything).performClick()
             compose.onNodeWithText("ayar eksik", substring = true).performClick()
+            text(app.getString(R.string.chosen_phone, "Poco")).performScrollTo()
             button(R.string.change_phone).performClick()
             text("Poco").assertIsDisplayed()
         }
@@ -96,7 +100,7 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             shadowOf(app).clearStartedServices()
             compose.onNodeWithText(app.getString(R.string.signal_no_link)).assertDoesNotExist()
-            compose.onNodeWithText(app.getString(R.string.connect)).assertHeightIsAtLeast(56.dp).performClick()
+            sign(R.string.connect).performClick()
             compose.waitForIdle()
         }
         assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
@@ -249,7 +253,7 @@ class MainActivityTest {
     fun `tap on the alert leads to the setup, whatever was open`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         ActivityScenario.launch(MainActivity::class.java).use {
-            sign(R.string.edit_places).performClick()
+            sign(R.string.add_place).performClick()
             it.onActivity { activity ->
                 InstrumentationRegistry.getInstrumentation()
                     .callActivityOnNewIntent(activity, Intent(MainActivity.ACTION_SETUP))
@@ -277,21 +281,24 @@ class MainActivityTest {
         installOrganicMaps()
         shadowOf(app.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(app.packageName, true)
         ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText(app.getString(R.string.missing_count, 1)).performClick()
             compose.onNodeWithText(app.getString(R.string.setup_location), substring = true)
-                .assertHeightIsAtLeast(56.dp).performClick()
+                .assertHeightIsAtLeast(120.dp).performClick()
             text(app.getString(R.string.item_missing, app.getString(R.string.setup_location))).assertExists()
             it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
-            sign(R.string.open_map)
+            isAtHome()
         }
     }
 
     @Test
     fun `map button without a map leads to the setup`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        val service = Robolectric.buildService(DeckLinkService::class.java, Intent()).create().startCommand(0, 1)
         ActivityScenario.launch(MainActivity::class.java).use {
             sign(R.string.open_map).performClick()
             button(R.string.setup_maps_button)
         }
+        service.destroy()
     }
 
     @Test
@@ -299,7 +306,7 @@ class MainActivityTest {
         installOrganicMaps()
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         ActivityScenario.launch(MainActivity::class.java).use {
-            sign(R.string.edit_places).performClick()
+            sign(R.string.add_place).performClick()
             field(R.string.place_name).assertTextContains(app.getString(R.string.home))
             field(R.string.place_coordinates).performTextInput("41,28")
             button(R.string.save_place).performClick()
@@ -308,9 +315,10 @@ class MainActivityTest {
             button(R.string.save_place).performClick()
             button(R.string.back).performClick()
 
-            text("Ev").assertHeightIsAtLeast(56.dp).performClick()
+            text("Ev").assertHeightIsAtLeast(120.dp).performClick()
             assertEquals("geo:41.0082,28.9784?q=41.0082,28.9784(Ev)", shadowOf(app).nextStartedActivity.dataString)
 
+            sign(R.string.everything).performClick()
             sign(R.string.edit_places).performClick()
             // Suggested again, it would replace the home that is already there.
             field(R.string.place_name).assert(hasText(app.getString(R.string.home)).not())
@@ -328,7 +336,7 @@ class MainActivityTest {
         val service = Robolectric.buildService(DeckLinkService::class.java, Intent()).create().startCommand(0, 1)
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
-                sign(R.string.edit_places).performClick()
+                sign(R.string.add_place).performClick()
                 text(app.getString(R.string.no_position)).performScrollTo()
                 text(app.getString(R.string.use_position)).assertDoesNotExist()
                 phone.sendPosition()
@@ -369,23 +377,124 @@ class MainActivityTest {
         )
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         ActivityScenario.launch<MainActivity>(home.setClass(app, MainActivity::class.java)).use {
-            sign(R.string.edit_places).performClick()
+            sign(R.string.everything).performClick()
             it.onActivity { activity ->
                 InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, home)
             }
-            sign(R.string.open_map)
+            isAtHome()
             it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
-            sign(R.string.open_map)
+            isAtHome()
             assertEquals(Lifecycle.State.RESUMED, it.state)
         }
+    }
+
+    @Test
+    fun `page with everything leads to the settings of the tablet, the apps, and home`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        installOrganicMaps()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            sign(R.string.everything).performClick()
+            sign(R.string.tablet_settings).performClick()
+            assertEquals(Settings.ACTION_SETTINGS, shadowOf(app).nextStartedActivity.action)
+
+            openApps()
+            text("Harita uygulaması").assertHeightIsAtLeast(120.dp).performClick()
+            assertEquals(ComponentName("app.organicmaps", "Main"), shadowOf(app).nextStartedActivity.component)
+            it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+            sign(R.string.apps)
+            sign(R.string.go_home).performClick()
+            isAtHome()
+        }
+    }
+
+    @Test
+    fun `app that was removed while the list was open is a message, not a crash`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        installOrganicMaps()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            sign(R.string.everything).performClick()
+            openApps()
+            shadowOf(app).checkActivities(true)
+            shadowOf(app.packageManager).removePackage("app.organicmaps")
+            text("Harita uygulaması").performClick()
+            compose.waitForIdle()
+            assertEquals(app.getString(R.string.cannot_open_app), ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    private fun openApps() {
+        sign(R.string.apps).performClick()
+        // They are looked up in the background.
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Harita uygulaması").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `countdown for parking covers every screen for driving`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        app.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_PLUGGED, 1))
+        val service = Robolectric.buildService(DeckLinkService::class.java, Intent()).create().startCommand(0, 1)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            for (open in listOf({}, { sign(R.string.everything).performClick(); Unit }, { sign(R.string.apps).performClick(); Unit })) {
+                open()
+                app.sendBroadcast(Intent(Intent.ACTION_POWER_DISCONNECTED))
+                shadowOf(Looper.getMainLooper()).idle()
+                compose.waitForIdle()
+                text(app.getString(R.string.parking)).assertIsDisplayed()
+                sign(R.string.keep_on)
+                plugIn()
+                compose.waitForIdle()
+                text(app.getString(R.string.parking)).assertDoesNotExist()
+            }
+            sign(R.string.go_home)
+        }
+        service.destroy()
+    }
+
+    @Test
+    fun `driver gets the whole screen, and the setup keeps Android's bars`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        val hidden = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        ActivityScenario.launch(MainActivity::class.java).use {
+            fun bars(): Int {
+                compose.waitForIdle()
+                var flags = 0
+                @Suppress("DEPRECATION") // The tablet has Android 10, where these flags are what counts.
+                it.onActivity { activity -> flags = activity.window.decorView.systemUiVisibility }
+                return flags and hidden
+            }
+            assertEquals(hidden, bars())
+            sign(R.string.everything).performClick()
+            assertEquals(hidden, bars())
+            compose.onNodeWithText("ayar eksik", substring = true).performClick()
+            assertEquals(0, bars())
+            button(R.string.done).performClick()
+            assertEquals(hidden, bars())
+        }
+    }
+
+    @Test
+    fun `log and setup tell what is known about the tablet`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        app.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_TEMPERATURE, 314))
+        shadowOf(app.getSystemService(ActivityManager::class.java)).setIsLowRamDevice(true)
+        val service = Robolectric.buildService(DeckLinkService::class.java, Intent()).create().startCommand(0, 1)
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SETUP)).use {
+            shadowOf(Looper.getMainLooper()).idle()
+            text(app.getString(R.string.tablet_temperature, 31)).performScrollTo()
+            assertTrue(app.eventLog().read(), Regex("tablet: \\d+x\\d+, \\d+ dpi, font 1.0, low memory: true") in app.eventLog().read())
+        }
+        service.destroy()
     }
 
     private fun text(text: String) = compose.onNodeWithText(text)
 
     private fun button(id: Int) = text(app.getString(id)).performScrollTo().assertHeightIsAtLeast(56.dp)
 
-    /** On the deck itself, where nothing may have to be scrolled for. */
-    private fun sign(id: Int) = text(app.getString(id)).assertIsDisplayed().assertHeightIsAtLeast(56.dp)
+    /** No bridge runs in most of these tests, and the home screen is the one that offers to start it. */
+    private fun isAtHome() = sign(R.string.connect)
+
+    /** On a screen for driving, where nothing may have to be scrolled for, and `dp` are 800ths of the height. */
+    private fun sign(id: Int) = text(app.getString(id)).assertIsDisplayed().assertHeightIsAtLeast(120.dp)
 
     private fun field(label: Int) =
         compose.onNodeWithContentDescription(app.getString(label)).performScrollTo().assertHeightIsAtLeast(56.dp)
@@ -393,7 +502,7 @@ class MainActivityTest {
     private fun installOrganicMaps() {
         val main = ComponentName("app.organicmaps", "Main")
         val launcher = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
-        shadowOf(app.packageManager).addActivityIfNotPresent(main)
+        shadowOf(app.packageManager).addActivityIfNotPresent(main).nonLocalizedLabel = "Harita uygulaması"
         shadowOf(app.packageManager).addIntentFilterForActivity(main, launcher)
     }
 }

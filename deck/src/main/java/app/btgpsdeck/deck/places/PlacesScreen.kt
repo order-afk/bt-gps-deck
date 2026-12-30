@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -31,9 +30,9 @@ import app.btgpsdeck.core.Fix
 import app.btgpsdeck.deck.Place
 import app.btgpsdeck.deck.R
 import app.btgpsdeck.deck.ui.BigButton
+import app.btgpsdeck.deck.ui.HANKEN
 import app.btgpsdeck.deck.ui.Label
 import app.btgpsdeck.deck.ui.LocalDeckColors
-import app.btgpsdeck.deck.ui.ROAD
 
 /** Adds and removes places. [here] is the position that the map has now, or null when it has none. */
 @Composable
@@ -83,12 +82,12 @@ private fun Field(label: String, state: TextFieldState) {
     BasicTextField(
         state,
         Modifier.fillMaxWidth().semantics { contentDescription = label },
-        textStyle = TextStyle(color = colors.ink, fontSize = 20.sp, fontFamily = ROAD, fontWeight = FontWeight.SemiBold),
+        textStyle = TextStyle(color = colors.ink, fontSize = 20.sp, fontFamily = HANKEN, fontWeight = FontWeight.SemiBold),
         lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(colors.ink),
         decorator = { field ->
             Box(
-                Modifier.background(colors.button, RoundedCornerShape(6.dp)).heightIn(min = 64.dp).padding(horizontal = 24.dp, vertical = 16.dp),
+                Modifier.background(colors.button).heightIn(min = 64.dp).padding(horizontal = 24.dp, vertical = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) { field() }
         },
