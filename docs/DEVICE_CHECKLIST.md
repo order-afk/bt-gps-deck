@@ -125,8 +125,7 @@ running.
 - [ ] Switch the engine off with Organic Maps in front: the message comes after 5 seconds, and after 30 the bridge ends.
 - [ ] Take the phone along: its notification is gone within 30 seconds after that.
 - [ ] Come back after 10 minutes and start the engine. Open the deck: it goes live. Note the number of taps.
-- [ ] The same after a fuel stop: the map stands still until BT GPS Tablet is opened once. Is that good enough, or should
-      it start again by itself?
+- [ ] The same after a fuel stop: open BT GPS Tablet once, then "Haritayı aç". The map follows again.
 - [ ] If the 12 V socket keeps its power with the engine off, note it. Then the tablet has to be unplugged by hand.
 
 ## 10. Twenty minutes in the sun
