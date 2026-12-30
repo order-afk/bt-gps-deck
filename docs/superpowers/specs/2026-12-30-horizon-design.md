@@ -146,6 +146,22 @@ Each step is a pull request of its own and can be used in the car **[call]**.
 2. Music.
 3. Buttons over the map.
 
+## As built in step 1
+
+What the drawings did not say, or what came out differently. All of it is **[call]**.
+
+- **Fog and parking are dark in low light and at night.** The drawings only had them by day, and a pale grey or amber screen
+  would blind the driver in the dark.
+- In the evening a place keeps its own color, slightly tinted. In the drawing teal became purple, but the driver finds the
+  place by its color.
+- Until step 2 there is no music on the ground: `Harita` 560, two places 300 each, `Tümü` 120.
+- The reason is the headline on the yellow plate, for example "Telefonda konum kapalı", and what to do is below it. After a
+  minute without the phone, "Telefon aranıyor…" becomes "Telefon cevap vermiyor".
+- While the plate about the heat is up, there is no sun: both are yellow and would touch.
+- In "Tümü" the button is called "Yer ekle veya sil" once there is a place. Below "Ana ekran" the speed or the reason stays
+  visible, also in the list of apps.
+- The setup and the form for places keep Android's bars, because they need the keyboard and the way back.
+
 ## Left to the builder
 
 How the landscape is drawn, how the state maps to a sky, file structure, and the exact shapes and colors within the rules

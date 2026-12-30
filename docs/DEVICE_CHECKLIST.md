@@ -6,7 +6,7 @@ the parked car, then on the road. **On the road a passenger holds the list and l
 Menu names of Android, HyperOS and EMUI are from memory and may differ a little. Those of Organic Maps come from its source
 (release 2026.12.23).
 
-When something fails, press "Kayıtları paylaş" in both apps ("Kurulum" on the tablet) and send both texts, with the time
+When something fails, press "Kayıtları paylaş" in both apps ("Tümü" > "Kurulum" on the tablet) and send both texts, with the time
 it happened. They hold times, drops and what woke the phone, never a position. Do not clear the app data first.
 
 ## 1. Install (at home)
@@ -32,7 +32,7 @@ Use the `debug-apks` download of the latest CI run.
 - [ ] Turn location on. Without it Android gives nobody a position, not even ours.
 - [ ] **App launch:** open the settings, search for "Uygulama başlatma", set BT GPS Tablet to **manual** and allow all three
       switches. The app cannot read this one either.
-- [ ] Open BT GPS Tablet > "Kurulum" and choose the phone. Every line says "✓".
+- [ ] Open BT GPS Tablet > "Tümü" > "Kurulum" and choose the phone. Every line says "✓".
 - [ ] Every button there opens the page that its text names. Write down any that says "Bu ekran burada açılmıyor".
 - [ ] Switch each setting off once: Bluetooth, location, mock location app, battery. It says "Eksik: …", and "✓ …" again
       after coming back.
@@ -55,9 +55,15 @@ Open BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, w
 - [ ] Both apps swiped away and the phone locked in a pocket: open BT GPS Tablet, it says "Canlı". Note how long it took.
       This is the most important line of the list. If it fails, send both logs before anything else.
 - [ ] Organic Maps shows the position.
-- [ ] The main screen: nothing is cut off or overlaps. Take a picture of it.
-- [ ] "Yer ekle veya sil": save "Ev" with "Şu anki konumu yaz", and `Annem (eski ev) & bahçe` with typed coordinates. Tap
-      each on the main screen: Organic Maps opens at the right spot with the whole name.
+- [ ] **"Tümü" > "Kurulum" > "Kayıtları paylaş": send the line that begins with `tablet:`.** It says how sharp the screen is
+      and whether Android counts this tablet as low on memory. The music screen and the buttons over the map depend on it.
+- [ ] The main screen fills the whole tablet, without Android's bars. Nothing is cut off or overlaps. Take a picture of it.
+      A swipe from the edge brings the bars back for a moment.
+- [ ] The clock is right, and the sun is about as high as outside. After sunset the screen is dark.
+- [ ] "Yer ekle" on the main screen, and later "Tümü" > "Yer ekle veya sil": save "Ev" with "Şu anki konumu yaz", and `Annem (eski ev) & bahçe` with typed coordinates. Tap
+      each on the main screen: Organic Maps opens at the right spot with the whole name. Places from before the update are
+      still there, and each has its own color.
+- [ ] "Tümü": every button leads where its name says. "Uygulamalar" shows all apps and opens them.
 - [ ] Two taps in Organic Maps are left: "Varış yeri", then "Başla". The first time it also asks "Kabul Et". Note it if there
       are more. While it guides to one place, tapping the other one on the deck replaces the route with the same two taps.
 
@@ -90,8 +96,8 @@ Wait for "Canlı" before each of them.
 
 - [ ] "Kurulum" > "Ana ekranı seç" opens a page where BT GPS Tablet can be chosen. Note its name. If EMUI does not offer it,
       everything else works without it.
-- [ ] The home button leads from the map to the deck, and the deck is there when the tablet wakes. The same page brings
-      Huawei's home screen back.
+- [ ] The home button leads from the map to the deck, and the deck is there when the tablet wakes. All other apps are in
+      "Tümü" > "Uygulamalar". The same page brings Huawei's home screen back.
 
 Unplug the tablet when you are done at home. As long as it has power it counts as driving, and the phone's GPS keeps
 running.
@@ -109,9 +115,11 @@ running.
 - [ ] 30 minutes with Organic Maps in front: note every drop and how long it lasted.
 - [ ] **Tunnel:** the message comes once and the map stands still, without jumping. After the tunnel it is live again without
       a tap. Note how long that took.
-- [ ] Readable with the sun on it, and not blinding at night. It turns dark by itself at sunset.
+- [ ] Readable with the sun on it, and not blinding at night, also when the signal is lost. It turns dark by itself after
+      sunset.
+- [ ] The buttons are hit at the first try while the car moves. Name any that is not.
 
-- [ ] Afterwards look at the tablet's log ("Kurulum" > "Kayıtları paylaş"): how often does it say "restarted by the
+- [ ] Afterwards look at the tablet's log ("Tümü" > "Kurulum" > "Kayıtları paylaş"): how often does it say "restarted by the
       system"? Each time EMUI has killed the app.
 
 ## 8. Voice over AUX (on the road)
@@ -125,14 +133,14 @@ running.
 - [ ] Switch the engine off with Organic Maps in front: the message comes after 5 seconds, and after 30 the bridge ends.
 - [ ] Take the phone along: its notification is gone within 30 seconds after that.
 - [ ] Come back after 10 minutes and start the engine. Open the deck: it goes live. Note the number of taps.
-- [ ] The same after a fuel stop: open BT GPS Tablet once, then "Haritayı aç". The map follows again.
+- [ ] The same after a fuel stop: open BT GPS Tablet once, then "Harita". The map follows again.
 - [ ] If the 12 V socket keeps its power with the engine off, note it. Then the tablet has to be unplugged by hand.
 
 ## 10. Twenty minutes in the sun
 
 On a drive, with the engine running and Organic Maps guiding.
 
-- [ ] Before and after, note the temperature on the deck: ____ °C and ____ °C.
+- [ ] Before and after, note the temperature in "Tümü" > "Kurulum", under "Şu an": ____ °C and ____ °C.
 - [ ] After, note the memory of BT GPS Tablet: ____ MB, **at most 80**. With a computer:
       `adb shell dumpsys meminfo app.btgpsdeck.deck`, the number next to `TOTAL`. Without one, "Running services" in the
       developer options gives a rough number.

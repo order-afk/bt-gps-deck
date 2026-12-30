@@ -93,6 +93,9 @@ real GPS, 1 Hz  -- Bluetooth RFCOMM -->  checks, filters, shows state
 
 ## Deck screen
 
+**The look and the layout are replaced by [Horizon](2026-12-30-horizon-design.md) since 2026-12-30.** The rules below about
+the bridge, power, places and the home app still hold.
+
 As built in Phase 3. The left column says how things stand, the right one where to go.
 
 ```

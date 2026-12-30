@@ -43,9 +43,9 @@ data class Sun(val heightDeg: Double, val hourDeg: Double) { val light: Light } 
 fun sunAt(latitude: Double, longitude: Double, utcMs: Long): Sun
 ```
 
-- [ ] Tests: the eight times around sunrise and sunset in Istanbul stay, as `heightDeg < -0.833`. Noon in Istanbul on
+- [x] Tests: the eight times around sunrise and sunset in Istanbul stay, as `heightDeg < -0.833`. Noon in Istanbul on
       2026-06-21 is 72.4° high within 0.5°, with `hourDeg` near 0, negative at 10:00 and positive at 16:00. `Light` changes at 8 and -4.
-- [ ] Implement, run `./gradlew :core:test`, commit.
+- [x] Implement, run `./gradlew :core:test`, commit.
 
 ### Task 2: A place keeps its color
 
@@ -53,9 +53,9 @@ fun sunAt(latitude: Double, longitude: Double, utcMs: Long): Sun
 
 **Produces:** `Place(name, latitude, longitude, color: Int = 0)`, `const val PLACE_COLORS = 6`. The store picks the color.
 
-- [ ] Tests: seven new places get 0 to 5 and then 0. Places saved without a color get theirs in order, and keep it when the
+- [x] Tests: seven new places get 0 to 5 and then 0. Places saved without a color get theirs in order, and keep it when the
       first one is removed. A free color is used again. The same name keeps its color.
-- [ ] Implement, run, commit.
+- [x] Implement, run, commit.
 
 ### Task 3: What the sky says
 
@@ -70,10 +70,10 @@ internal fun outlook(state: DeckState, silent: Boolean): Outlook
 @Composable internal fun rememberOutlook(state: DeckState): Outlook // silent after 60 s without the phone
 ```
 
-- [ ] Tests, in this order of importance: bridge ended, Bluetooth off, mock location not allowed, tablet's location off, phone's
+- [x] Tests, in this order of importance: bridge ended, Bluetooth off, mock location not allowed, tablet's location off, phone's
       GPS off, phone's permission gone, lost, silent, searching, waiting, late, live. Fog never has a fix. Searching,
       waiting and ended are no warning.
-- [ ] Implement, run, commit.
+- [x] Implement, run, commit.
 
 ### Task 4: Home screen and parking
 
@@ -95,12 +95,12 @@ internal fun coverLetter(name: String): String?
 Without the music block the ground is 560, 300, 300 and 120 wide. Values of the colors: the drawings, plus dark fog and dark
 parking for the night.
 
-- [ ] `PaletteTest`: for every light, weather and parking, each text color has 7:1 on every ground it is written on. At night
+- [x] `PaletteTest`: for every light, weather and parking, each text color has 7:1 on every ground it is written on. At night
       no large area has a luminance above 0.1, whatever the weather.
-- [ ] `CoverTest`: `Ev` E, `iş` İ, `🏠 Ev` E, `2. ev` 2, `…` null.
-- [ ] `DeckScreenTest`: the scenes of today in day, low sun and night, at 1280x800 and at 1280x692. Nothing cut off, outside,
+- [x] `CoverTest`: `Ev` E, `iş` İ, `🏠 Ev` E, `2. ev` 2, `…` null.
+- [x] `DeckScreenTest`: the scenes of today in day, low sun and night, at 1280x800 and at 1280x692. Nothing cut off, outside,
       overlapping or scrolled, buttons at least 120 of 800 and 56 dp. Speed as known, unknown or absent.
-- [ ] Implement, look at `deck/build/screenshots`, commit.
+- [x] Implement, look at `deck/build/screenshots`, commit.
 
 ### Task 5: "Tümü", apps, and wiring
 
@@ -111,18 +111,18 @@ parking for the night.
 ```kotlin
 internal class InstalledApp(val name: String, val component: ComponentName, val icon: ImageBitmap)
 internal suspend fun installedApps(context: Context, blocking: CoroutineDispatcher = Dispatchers.IO): List<InstalledApp>
-@Composable internal fun EverythingScreen(outlook: Outlook, now: Now, places: List<Place>, missing: Set<SetupItem>, actions: DeckActions)
-@Composable internal fun AppsScreen(apps: List<InstalledApp>?, light: Light, open: (InstalledApp) -> Unit, home: () -> Unit)
+@Composable internal fun EverythingScreen(outlook: Outlook, light: Light, places: List<Place>, missing: Set<SetupItem>, actions: DeckActions)
+@Composable internal fun AppsScreen(apps: List<InstalledApp>?, outlook: Outlook, light: Light, open: (InstalledApp) -> Unit, home: () -> Unit)
 ```
 
-- [ ] `InstalledAppsTest`: only apps with a launcher entry, without the deck itself, in Turkish alphabetical order.
-- [ ] `MainActivityTest`: Tümü leads to places, apps, setup, tablet settings and back home. An app opens. One that is gone is a
+- [x] `InstalledAppsTest`: only apps with a launcher entry, without the deck itself, in Turkish alphabetical order.
+- [x] `MainActivityTest`: Tümü leads to places, apps, setup, tablet settings and back home. An app opens. One that is gone is a
       message. The countdown covers Tümü. The bars are hidden while driving and back in the setup. The setup shows the
       phone's name and the temperature. The log has the density and the low-memory mark.
-- [ ] `<queries>` gets `MAIN` with `LAUNCHER`. Back leads from the apps to Tümü, and from there home.
-- [ ] Implement, commit.
+- [x] `<queries>` gets `MAIN` with `LAUNCHER`. Back leads from the apps to Tümü, and from there home.
+- [x] Implement, commit.
 
 ### Task 6: Documents and gate
 
-- [ ] `DEVICE_CHECKLIST.md`: new names and places of things, the new screens, the log line. The older design points to this one.
+- [x] `DEVICE_CHECKLIST.md`: new names and places of things, the new screens, the log line. The older design points to this one.
 - [ ] One review of the branch, `./scripts/qa-gate.sh` once, pull request with the debug APKs.
