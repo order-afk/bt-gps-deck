@@ -193,6 +193,11 @@ All of it is **[call]**.
 - At night covers are dimmed. The large bars and letters are dimmer than words.
 - "Tümü" has one more button, so with three places both rows are full, and from four on it scrolls.
 
+**Moving within a song (asked for by Emir on 2026-12-30).** The bar of the song can be touched and dragged, on 120 of the 800
+px in height. The time follows the finger, and the song moves when it is lifted. There is no key for this, so it goes through
+`transportControls`, which players built with Media3 take from an app with notification access. The bar has a grip only when
+there is access and the player says that it allows it.
+
 ## As built in step 3
 
 ![By day, in low sun and at night, with and without a position. The white circles stand for buttons of Organic Maps](../../screenshots/horizon-3.png)

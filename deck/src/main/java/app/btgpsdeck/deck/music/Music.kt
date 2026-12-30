@@ -23,4 +23,6 @@ internal data class Music(
     val player: String? = null,
     val song: Song? = null,
     val progress: Progress? = null,
+    /** The player lets others move to another place in the song. */
+    val canSeek: Boolean = false,
 )

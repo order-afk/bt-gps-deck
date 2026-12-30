@@ -47,11 +47,13 @@ internal class DeckActions(
     val apps: () -> Unit,
     val setup: () -> Unit,
     val tabletSettings: () -> Unit,
-    /** To the music screen. The next three are for the player. */
+    /** To the music screen. The next four are for the player. */
     val music: () -> Unit,
     val toggleMusic: () -> Unit,
     val nextSong: () -> Unit,
     val previousSong: () -> Unit,
+    /** To this many milliseconds from the beginning of the song. */
+    val seekSong: (Long) -> Unit,
 )
 
 /** The sky is there to be looked at, the ground to be touched. */

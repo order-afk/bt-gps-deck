@@ -42,6 +42,7 @@ class MusicRemoteTest {
     private val audio = shadowOf(app.getSystemService(AudioManager::class.java))
     private val sessions = shadowOf(app.getSystemService(MediaSessionManager::class.java))
     private val sent = mutableListOf<Pair<MediaController, Int>>()
+    private val moved = mutableListOf<Pair<MediaController, Long>>()
     private val waker = object : PlayerWaker {
         var offer: MediaSession.Token? = null
         val asked = mutableListOf<String>()
@@ -50,7 +51,7 @@ class MusicRemoteTest {
         override fun knock(packageName: String, key: KeyEvent) = asked.add("$packageName ${key.keyCode}")
         override fun release() = run { released++; Unit }
     }
-    private val remote = MusicRemote(app, waker) { player, key -> if (key.action == KeyEvent.ACTION_DOWN) sent += player to key.keyCode }
+    private val remote = MusicRemote(app, waker, { player, to -> moved += player to to }) { player, key -> if (key.action == KeyEvent.ACTION_DOWN) sent += player to key.keyCode }
 
     @After
     fun tearDown() = remote.stop()
@@ -122,6 +123,27 @@ class MusicRemoteTest {
             sent,
         )
         assertTrue(keys().isEmpty())
+    }
+
+    @Test
+    fun `song is moved only in a player that allows it, and only with access`() {
+        val playing = player(PlaybackState.STATE_PLAYING, song("Bugün"))
+        val movable = PlaybackState.Builder(playback(PlaybackState.STATE_PLAYING)).setActions(PlaybackState.ACTION_SEEK_TO).build()
+        remote.start()
+        remote.seekTo(60_000)
+        remote.stop()
+
+        grant()
+        remote.start()
+        assertFalse(remote.music.value.canSeek)
+        remote.seekTo(60_000)
+        assertTrue(moved.isEmpty())
+
+        shadowOf(playing).executeOnPlaybackStateChanged(movable)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(remote.music.value.canSeek)
+        remote.seekTo(60_000)
+        assertEquals(listOf(playing to 60_000L), moved)
     }
 
     @Test

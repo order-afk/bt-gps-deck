@@ -299,6 +299,7 @@ class MainActivity : ComponentActivity() {
                 toggleMusic = ::toggleMusic,
                 nextSong = remote::next,
                 previousSong = remote::previous,
+                seekSong = remote::seekTo,
             )
         }
         val outlook = rememberOutlook(state)

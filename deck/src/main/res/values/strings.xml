@@ -72,6 +72,7 @@
     <string name="music_not_started">%s kendiliğinden başlamadı. Buradan bir şarkı seç.</string>
     <string name="music_nothing_over_map">Müzik başlamadı. Ana ekrandan bir müzik uygulaması aç.</string>
     <string name="music_name_hint">Şarkı adı için: Tümü &gt; Kurulum</string>
+    <string name="song_position">Şarkının yeri</string>
     <string name="volume">Ses</string>
     <string name="brightness">Parlaklık</string>
     <string name="tablet_settings">Tablet ayarları</string>
