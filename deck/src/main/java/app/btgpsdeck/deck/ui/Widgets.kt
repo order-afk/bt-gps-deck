@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -37,10 +38,11 @@ internal fun Label(
     maxLines: Int = Int.MAX_VALUE,
     lineHeight: TextUnit = 1.25.em,
     autoSize: TextAutoSize? = null,
+    align: TextAlign = TextAlign.Unspecified,
 ) {
     BasicText(
         text, modifier, maxLines = maxLines, overflow = TextOverflow.Ellipsis, autoSize = autoSize,
-        style = textStyle(size, weight, lineHeight).copy(color = color),
+        style = textStyle(size, weight, lineHeight).copy(color = color, textAlign = align),
     )
 }
 

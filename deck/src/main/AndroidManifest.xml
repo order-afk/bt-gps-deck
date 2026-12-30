@@ -18,6 +18,11 @@
         tools:ignore="MockLocation,ProtectedPermissions" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Optional, for the bar that sets the brightness. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- From Android 11 on, other apps are invisible unless they are named here. -->
     <queries>
         <package android:name="app.organicmaps" />
@@ -60,5 +65,15 @@
             android:name=".DeckLinkService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <!-- Optional, for the name and the cover of a song. It never reads a notification: see the class. -->
+        <service
+            android:name=".music.MusicAccess"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

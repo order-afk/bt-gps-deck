@@ -31,8 +31,6 @@ import app.btgpsdeck.deck.R
 import app.btgpsdeck.deck.SetupItem
 import app.btgpsdeck.deck.setup.nameOf
 
-private const val COLUMNS = 4
-
 /** Every place, and the ways to everything else. */
 @Composable
 internal fun EverythingScreen(
@@ -53,6 +51,9 @@ internal fun EverythingScreen(
                         Tile(stringResource(text), R.drawable.ic_add, palette.block(ADD_TILE), palette, it, actions.editPlaces)
                     },
                     {
+                        Tile(stringResource(R.string.music), R.drawable.ic_music, palette.block(MUSIC_TILE), palette, it, actions.music)
+                    },
+                    {
                         Tile(stringResource(R.string.apps), R.drawable.ic_grid, palette.block(APPS_TILE), palette, it, actions.apps)
                     },
                     { SetupTile(missing, palette, it, actions.setup) },
@@ -61,7 +62,7 @@ internal fun EverythingScreen(
                         Tile(text, R.drawable.ic_sliders, palette.block(SETTINGS_TILE), palette, it, actions.tabletSettings)
                     },
                 )
-                val columns = if (tiles.size <= COLUMNS) COLUMNS / 2 else COLUMNS
+                val columns = if (tiles.size <= 6) 3 else 4
                 val rows = tiles.chunked(columns)
                 // Two rows fill the screen. Of more, half a row is left at the edge, as a sign that it scrolls.
                 val height = with(LocalDensity.current) {

@@ -35,6 +35,9 @@ class PaletteTest {
             for (ground in behind) check("$name sky", palette.ink, ground)
             check("$name go", palette.onGo, palette.go)
             check("$name all", palette.onGround, palette.all)
+            check("$name music", palette.onGround, palette.music)
+            check("$name music, second line", palette.soft, palette.music)
+            check("$name play", palette.music, palette.play)
             check("$name warning", palette.onWarning, palette.warning)
             palette.covers.forEachIndexed { index, cover -> check("$name place $index", palette.onGround, cover.ground) }
             for (tile in TILES) check("$name tile", palette.onGround, palette.block(tile))
@@ -51,7 +54,7 @@ class PaletteTest {
             val (light, palette) = sky
             if (light != Light.NIGHT) continue
             val large = with(palette.land) { listOf(this.sky, band, haze, far, hills, near) } +
-                listOf(palette.go, palette.all) + palette.covers.flatMap { listOf(it.ground, it.letter) } + TILES.map(palette::block)
+                listOf(palette.go, palette.all, palette.music) + palette.covers.flatMap { listOf(it.ground, it.letter) } + TILES.map(palette::block)
             for (area in large) assertTrue("$name: $area shines", area.luminance() <= 0.1f)
         }
         assertTrue(NIGHT.ground.luminance() <= 0.1f && NIGHT.button.luminance() <= 0.1f)

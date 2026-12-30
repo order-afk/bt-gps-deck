@@ -65,16 +65,7 @@ internal fun PlaceBlock(name: String, cover: Cover, ink: Color, modifier: Modifi
         val density = LocalDensity.current
         val height = constraints.maxHeight
         val room = constraints.maxWidth - with(density) { 52.dp.roundToPx() }
-        val (size, nameHeight) = remember(name, room, density) {
-            fun measure(size: Int) = measurer.measure(
-                name, nameStyle(size), constraints = Constraints(maxWidth = room.coerceAtLeast(0)), maxLines = 3,
-            )
-            val fitting = NAME_SIZES.firstOrNull {
-                val result = measure(it)
-                result.multiParagraph.intrinsics.minIntrinsicWidth <= room && !result.hasVisualOverflow
-            } ?: NAME_SIZES.last()
-            fitting to measure(fitting).size.height
-        }
+        val (size, nameHeight) = rememberFitting(name, NAME_SIZES, 1.14.em, Constraints(maxWidth = room.coerceAtLeast(0)))
         val letter = remember(name, density) {
             coverLetter(name)?.let { measurer.measure(it, letterStyle()) to hasAccentAbove(it) }
         }
@@ -94,7 +85,24 @@ internal fun PlaceBlock(name: String, cover: Cover, ink: Color, modifier: Modifi
     }
 }
 
-private fun nameStyle(size: Int) = textStyle(size.sp, FontWeight.ExtraBold, lineHeight = 1.14.em)
+/**
+ * The first of [sizes] with which no word of [text] is broken and all of it fits into three lines and [room], or else the
+ * last one. The second value is how high the text then is.
+ */
+@Composable
+internal fun rememberFitting(text: String, sizes: List<Int>, lineHeight: TextUnit, room: Constraints): Pair<Int, Int> {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(text, sizes, room, density) {
+        fun measure(size: Int) =
+            measurer.measure(text, textStyle(size.sp, FontWeight.ExtraBold, lineHeight), constraints = room, maxLines = 3)
+        val fitting = sizes.firstOrNull {
+            val result = measure(it)
+            result.multiParagraph.intrinsics.minIntrinsicWidth <= room.maxWidth && !result.hasVisualOverflow
+        } ?: sizes.last()
+        fitting to measure(fitting).size.height
+    }
+}
 
 private fun letterStyle() = textStyle(LETTER_SIZE.sp, FontWeight.ExtraBold, lineHeight = 1.em)
 

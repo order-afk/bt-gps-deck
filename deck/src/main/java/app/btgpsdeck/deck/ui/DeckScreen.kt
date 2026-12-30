@@ -34,6 +34,7 @@ import app.btgpsdeck.core.Light
 import app.btgpsdeck.deck.Place
 import app.btgpsdeck.deck.R
 import app.btgpsdeck.deck.TabletState
+import app.btgpsdeck.deck.music.Music
 import kotlin.math.roundToInt
 
 internal class DeckActions(
@@ -46,12 +47,17 @@ internal class DeckActions(
     val apps: () -> Unit,
     val setup: () -> Unit,
     val tabletSettings: () -> Unit,
+    /** To the music screen. The next three are for the player. */
+    val music: () -> Unit,
+    val toggleMusic: () -> Unit,
+    val nextSong: () -> Unit,
+    val previousSong: () -> Unit,
 )
 
 /** The sky is there to be looked at, the ground to be touched. */
 @Composable
 internal fun DeckScreen(
-    outlook: Outlook, tablet: TabletState, now: Now, places: List<Place>, missing: Int, actions: DeckActions,
+    outlook: Outlook, tablet: TabletState, now: Now, places: List<Place>, music: Music, missing: Int, actions: DeckActions,
 ) {
     val light = now.sun.light
     val palette = palette(light, outlook.weather)
@@ -73,7 +79,7 @@ internal fun DeckScreen(
                     Plate(stringResource(R.string.tablet_hot, degrees), 36.sp, palette, place)
                 }
             }
-            Ground(places, missing, palette, isStopped = outlook.title == R.string.stopped, actions)
+            Ground(places, music, missing, palette, isStopped = outlook.title == R.string.stopped, actions)
         }
     }
 }
@@ -140,12 +146,14 @@ private fun Plate(text: String, size: TextUnit, palette: Palette, modifier: Modi
     }
 }
 
-private val GROUND_HEIGHT = 288.dp
+internal val GROUND_HEIGHT = 288.dp
 
 @Composable
-private fun Ground(places: List<Place>, missing: Int, palette: Palette, isStopped: Boolean, actions: DeckActions) {
+private fun Ground(
+    places: List<Place>, music: Music, missing: Int, palette: Palette, isStopped: Boolean, actions: DeckActions,
+) {
     Row(Modifier.fillMaxWidth().height(GROUND_HEIGHT)) {
-        val map = Modifier.weight(560f).fillMaxHeight()
+        val map = Modifier.weight(430f).fillMaxHeight()
         if (isStopped) {
             Main(stringResource(R.string.connect), null, palette, map, actions.connect)
         } else {
@@ -153,15 +161,16 @@ private fun Ground(places: List<Place>, missing: Int, palette: Palette, isStoppe
         }
         val shown = places.take(2)
         for (place in shown) {
-            val part = Modifier.weight(600f / shown.size).fillMaxHeight()
+            val part = Modifier.weight(400f / shown.size).fillMaxHeight()
             PlaceBlock(place.name, palette.covers[place.color], palette.onGround, part) { actions.openPlace(place) }
         }
         if (shown.isEmpty()) {
             Block(
                 stringResource(R.string.add_place), R.drawable.ic_add, palette.covers[0].ground, palette.onGround,
-                Modifier.weight(600f).fillMaxHeight(), 44.sp, actions.editPlaces,
+                Modifier.weight(400f).fillMaxHeight(), 44.sp, actions.editPlaces,
             )
         }
+        MusicBlock(music, palette, Modifier.weight(330f).fillMaxHeight(), actions)
         Everything(missing, palette, Modifier.weight(120f).fillMaxHeight(), actions.everything)
     }
 }

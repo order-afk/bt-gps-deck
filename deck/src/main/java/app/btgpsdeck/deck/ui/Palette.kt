@@ -26,6 +26,10 @@ internal class Palette(
     /** The block that leads to everything else. */
     val all: Color,
     val onGround: Color,
+    /** The block with the music, and on it the quieter words and the round button. */
+    val music: Color,
+    val soft: Color,
+    val play: Color,
     private val tint: Color,
     private val letterTint: Color,
     private val tintAmount: Float,
@@ -50,12 +54,13 @@ private val COVERS = listOf(
 ).also { check(it.size == PLACE_COLORS) }
 
 internal val ADD_TILE = Color(0xFF17404A)
+internal val MUSIC_TILE = Color(0xFF5A2EA6)
 internal val APPS_TILE = Color(0xFF23508F)
 internal val SETUP_TILE = Color(0xFF2E4A52)
 internal val SETTINGS_TILE = Color(0xFF1B353D)
 
 /** Everything besides [Palette.covers] that goes through [Palette.block]. */
-internal val TILES = listOf(ADD_TILE, APPS_TILE, SETUP_TILE, SETTINGS_TILE)
+internal val TILES = listOf(ADD_TILE, MUSIC_TILE, APPS_TILE, SETUP_TILE, SETTINGS_TILE)
 
 private val INK = Color(0xFF0A2A33)
 private val YELLOW = Color(0xFFFFD23F)
@@ -68,6 +73,7 @@ private val DAY_CLEAR = Palette(
     ),
     ink = INK, live = Color(0xFF0B6B52), sun = YELLOW, go = YELLOW, onGo = INK,
     all = Color(0xFF17404A), onGround = Color.White,
+    music = Color(0xFF0A2A33), soft = Color(0xFFBFD6DC), play = Color(0xFFFFFFFF),
     tint = INK, letterTint = INK, tintAmount = 0f, warning = YELLOW,
 )
 
@@ -78,6 +84,7 @@ private val LOW_CLEAR = Palette(
     ),
     ink = Color.White, live = Color(0xFF7FE0B8), sun = Color(0xFFFFE0A3), go = Color(0xFFFFB257), onGo = Color(0xFF231F4D),
     all = Color(0xFF2B2A5C), onGround = Color.White,
+    music = Color(0xFF1B1A42), soft = Color(0xFFC9C6E8), play = Color(0xFFFFFFFF),
     tint = Color(0xFF2A1A52), letterTint = Color(0xFF6A3F9E), tintAmount = 0.35f, warning = YELLOW,
 )
 
@@ -90,6 +97,7 @@ private val NIGHT_CLEAR = Palette(
     ink = Color(0xFFCFDAF2), live = Color(0xFF5CC79E), sun = Color(0xFFD5DFF5),
     go = Color(0xFF27468A), onGo = Color(0xFFE1EAFF),
     all = Color(0xFF101A3B), onGround = Color(0xFFCFDAF2),
+    music = Color(0xFF070D22), soft = Color(0xFF94A2C6), play = Color(0xFFB9C7E6),
     tint = Color(0xFF070D22), letterTint = Color(0xFF070D22), tintAmount = 0.6f, warning = NIGHT_YELLOW, onWarning = Color(0xFF070D22),
 )
 
@@ -100,6 +108,7 @@ private val DAY_FOG = Palette(
     ),
     ink = Color(0xFF10242B), live = INK, sun = YELLOW, go = Color(0xFFE9EFF1), onGo = Color(0xFF10242B),
     all = Color(0xFF34494F), onGround = Color.White,
+    music = Color(0xFF23363D), soft = Color(0xFFC6D2D6), play = Color(0xFFFFFFFF),
     tint = Color(0xFF41555B), letterTint = Color(0xFF61777E), tintAmount = 0.85f, warning = YELLOW,
 )
 
@@ -110,6 +119,7 @@ private val LOW_FOG = Palette(
     ),
     ink = Color.White, live = Color.White, sun = YELLOW, go = Color(0xFFC3CED3), onGo = Color(0xFF10242B),
     all = Color(0xFF1C252A), onGround = Color.White,
+    music = Color(0xFF161E22), soft = Color(0xFFB9C4C9), play = Color(0xFFE6EDEF),
     tint = Color(0xFF26323A), letterTint = Color(0xFF45555F), tintAmount = 0.85f, warning = YELLOW,
 )
 
@@ -120,6 +130,7 @@ private val NIGHT_FOG = Palette(
     ),
     ink = Color(0xFFD3DCDF), live = Color(0xFFD3DCDF), sun = NIGHT_YELLOW, go = Color(0xFF33424A), onGo = Color(0xFFE6EDEF),
     all = Color(0xFF10171B), onGround = Color(0xFFD3DCDF),
+    music = Color(0xFF0A0F12), soft = Color(0xFF9FABB0), play = Color(0xFFB4BFC4),
     tint = Color(0xFF141B20), letterTint = Color(0xFF2A353B), tintAmount = 0.85f, warning = NIGHT_YELLOW, onWarning = Color(0xFF070D22),
 )
 
@@ -131,6 +142,7 @@ private val DAY_PARKING = Palette(
     ),
     ink = INK, live = INK, sun = Color(0xFFFFF1C9), go = INK, onGo = Color.White,
     all = INK, onGround = Color.White,
+    music = Color(0xFF0A2A33), soft = Color(0xFFBFD6DC), play = Color(0xFFFFFFFF),
     tint = INK, letterTint = INK, tintAmount = 0f, warning = YELLOW,
 )
 
@@ -141,6 +153,7 @@ private val DARK_PARKING = Palette(
     ),
     ink = Color(0xFFFFE2AE), live = Color(0xFFFFE2AE), sun = Color(0xFF8A6A2E), go = Color(0xFF070D22), onGo = Color(0xFFFFE2AE),
     all = Color(0xFF070D22), onGround = Color(0xFFFFE2AE),
+    music = Color(0xFF070D22), soft = Color(0xFFCDB58B), play = Color(0xFFFFE2AE),
     tint = Color(0xFF070D22), letterTint = Color(0xFF070D22), tintAmount = 0.6f, warning = NIGHT_YELLOW, onWarning = Color(0xFF070D22),
 )
 

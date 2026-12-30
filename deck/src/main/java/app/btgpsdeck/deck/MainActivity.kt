@@ -61,6 +61,9 @@ import app.btgpsdeck.deck.apps.InstalledApp
 import app.btgpsdeck.deck.apps.installedApps
 import app.btgpsdeck.deck.apps.start
 import app.btgpsdeck.deck.link.PhoneChoice
+import app.btgpsdeck.deck.music.Levels
+import app.btgpsdeck.deck.music.MusicAccess
+import app.btgpsdeck.deck.music.MusicRemote
 import app.btgpsdeck.deck.places.OrganicMaps
 import app.btgpsdeck.deck.places.PlacesScreen
 import app.btgpsdeck.deck.places.SavedPlaces
@@ -68,6 +71,7 @@ import app.btgpsdeck.deck.setup.SetupScreen
 import app.btgpsdeck.deck.setup.hasTurkishVoice
 import app.btgpsdeck.deck.setup.missingSettings
 import app.btgpsdeck.deck.setup.settingsPage
+import app.btgpsdeck.deck.ui.Bars
 import app.btgpsdeck.deck.ui.BigButton
 import app.btgpsdeck.deck.ui.DAY
 import app.btgpsdeck.deck.ui.DeckActions
@@ -75,11 +79,13 @@ import app.btgpsdeck.deck.ui.DeckScreen
 import app.btgpsdeck.deck.ui.EverythingScreen
 import app.btgpsdeck.deck.ui.Label
 import app.btgpsdeck.deck.ui.LocalDeckColors
+import app.btgpsdeck.deck.ui.MusicScreen
 import app.btgpsdeck.deck.ui.NIGHT
 import app.btgpsdeck.deck.ui.Now
 import app.btgpsdeck.deck.ui.ParkingScreen
 import app.btgpsdeck.deck.ui.rememberNow
 import app.btgpsdeck.deck.ui.rememberOutlook
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -91,6 +97,9 @@ class MainActivity : ComponentActivity() {
     private val choice by lazy { PhoneChoice(this) }
     private val map: MapLauncher by lazy { OrganicMaps(this) }
     private val store: PlaceStore by lazy { SavedPlaces(this) }
+    private val remote by lazy { MusicRemote(this) }
+    private val levels by lazy { Levels(this) }
+    private var startingMusic: Job? = null
     private var screen by mutableStateOf(Screen.STATUS)
 
     /** Goes up whenever the user comes back from another screen. */
@@ -109,7 +118,7 @@ class MainActivity : ComponentActivity() {
     private val askForPermissions = registerForActivityResult(RequestMultiplePermissions()) { connectOrAsk() }
 
     private enum class Screen(val isForDriving: Boolean = false) {
-        STATUS(isForDriving = true), EVERYTHING(isForDriving = true), APPS(isForDriving = true),
+        STATUS(isForDriving = true), EVERYTHING(isForDriving = true), APPS(isForDriving = true), MUSIC(isForDriving = true),
         NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, PLACES,
     }
 
@@ -151,10 +160,15 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         connectOrAsk()
         registerReceiver(onPower, IntentFilter(Intent.ACTION_POWER_CONNECTED))
+        remote.start()
+        levels.start()
     }
 
     override fun onStop() {
         unregisterReceiver(onPower)
+        startingMusic?.cancel()
+        remote.stop()
+        levels.stop()
         super.onStop()
     }
 
@@ -163,6 +177,17 @@ class MainActivity : ComponentActivity() {
         openSetupIfAsked(intent)
         // The home button, while the deck is the home app.
         if (intent.hasCategory(Intent.CATEGORY_HOME) && mayUseBluetooth() && isPhoneChosen()) screen = Screen.STATUS
+    }
+
+    /** Without an answer the driver has to open a player first, unless they went on to something else meanwhile. */
+    private fun toggleMusic() {
+        if (remote.music.value.starting) return
+        val from = screen
+        startingMusic = lifecycleScope.launch {
+            if (remote.toggle() || screen != from) return@launch
+            screen = Screen.APPS
+            Toast.makeText(this@MainActivity, R.string.music_nothing, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openSetupIfAsked(intent: Intent) {
@@ -251,9 +276,14 @@ class MainActivity : ComponentActivity() {
                 apps = { screen = Screen.APPS },
                 setup = { screen = Screen.SETUP },
                 tabletSettings = { open(Intent(Settings.ACTION_SETTINGS)) },
+                music = { screen = Screen.MUSIC },
+                toggleMusic = ::toggleMusic,
+                nextSong = remote::next,
+                previousSong = remote::previous,
             )
         }
         val outlook = rememberOutlook(state)
+        val music by remote.music.collectAsState()
         val light = now.sun.light
         val parkSeconds = tablet.parkSeconds
         when {
@@ -263,7 +293,11 @@ class MainActivity : ComponentActivity() {
                 val apps by produceState<List<InstalledApp>?>(null, visit) { value = installedApps(this@MainActivity) }
                 AppsScreen(apps, outlook, light, open = { open(it.start(), R.string.cannot_open_app) }, actions.home)
             }
-            else -> DeckScreen(outlook, tablet, now, places, missing.size, actions)
+            screen == Screen.MUSIC -> {
+                val bars = Bars(levels.volume, levels.brightness, levels::changeVolume, levels::changeBrightness)
+                MusicScreen(music, bars, outlook, light, actions)
+            }
+            else -> DeckScreen(outlook, tablet, now, places, music, missing.size, actions)
         }
     }
 
@@ -271,7 +305,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Form(state: DeckState, places: List<Place>, missing: Set<SetupItem>, done: (() -> Unit)?) {
         when (screen) {
-            Screen.STATUS, Screen.EVERYTHING, Screen.APPS -> Unit // For driving.
+            Screen.STATUS, Screen.EVERYTHING, Screen.APPS, Screen.MUSIC -> Unit // For driving.
             Screen.NEEDS_PERMISSION -> {
                 Label(stringResource(R.string.bluetooth_permission))
                 BigButton(stringResource(R.string.allow)) {
@@ -289,6 +323,8 @@ class MainActivity : ComponentActivity() {
                     missing, voice,
                     phone = DeckLinkService.findSource(this)?.name,
                     degrees = tablet.temperatureTenths?.let { Math.floorDiv(it, 10) },
+                    mayNameSongs = remember(visit, look) { MusicAccess.isGranted(this) },
+                    maySetBrightness = levels.brightness != null,
                     open = { open(it) },
                     choosePhone = { screen = Screen.CHOOSE_PHONE },
                     shareLog = ::shareLog,
