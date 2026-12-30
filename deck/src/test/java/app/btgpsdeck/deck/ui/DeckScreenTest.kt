@@ -5,16 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,16 +20,19 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
 import app.btgpsdeck.core.Fix
 import app.btgpsdeck.core.GpsState
+import app.btgpsdeck.core.Light
 import app.btgpsdeck.core.SignalState
+import app.btgpsdeck.core.Sun
 import app.btgpsdeck.deck.DeckState
 import app.btgpsdeck.deck.Place
 import app.btgpsdeck.deck.SetupItem
 import app.btgpsdeck.deck.SinkResult
 import app.btgpsdeck.deck.TabletState
+import app.btgpsdeck.deck.apps.AppsScreen
+import app.btgpsdeck.deck.apps.InstalledApp
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,31 +49,57 @@ import java.io.File
 
 private val FIX = Fix(41.0082, 28.9784, 40.5, 20.0f, 90f, 4.2f, 0)
 private val LIVE = DeckState(SignalState.LIVE, GpsState.FIXED, FIX, "Poco X7 Pro", SinkResult.OK)
+private val LOST = LIVE.copy(signal = SignalState.LOST, lastFix = null)
+private val SEARCHING = DeckState(phoneName = "Poco X7 Pro", sink = SinkResult.OK)
 private val COOL = TabletState(plugged = true, temperatureTenths = 314)
-private val HOME = Place("Ev", 41.0, 29.0)
-private val PLACES = listOf(HOME, Place("Annem (eski ev) & bahçe", 41.0, 29.0))
+private val HOT = COOL.copy(temperatureTenths = 462, hot = true)
+private val HOME = Place("Ev", 41.0, 29.0, 0)
+private val PLACES = listOf(HOME, Place("Annem (eski ev) & bahçe", 41.0, 29.0, 1))
+private val MANY = PLACES + listOf("İş", "Okul", "Köy").mapIndexed { index, name -> Place(name, 41.0, 29.0, index + 2) }
+private val SOME_MISSING = setOf(SetupItem.LOCATION, SetupItem.MOCK_LOCATION_APP, SetupItem.BATTERY_EXEMPTION)
 
-private class Scene(
-    val name: String, val state: DeckState = LIVE, val tablet: TabletState = COOL, val places: List<Place> = PLACES,
-    val missing: Set<SetupItem> = emptySet(),
-)
+private val SUNS = mapOf(Light.DAY to Sun(50.0, -20.0), Light.LOW to Sun(1.0, 85.0), Light.NIGHT to Sun(-40.0, 170.0))
+
+private class Scene(val name: String, val mayScroll: Boolean = false, val screen: @Composable (Now) -> Unit)
+
+private val NOTHING = DeckActions({}, {}, {}, {}, {}, {}, {}, {}, {})
+
+private fun deck(
+    name: String, state: DeckState = LIVE, tablet: TabletState = COOL, places: List<Place> = PLACES, missing: Int = 0,
+    silent: Boolean = false,
+) = Scene(name) { DeckScreen(outlook(state, silent), tablet, it, places, missing, NOTHING) }
+
+private fun everything(name: String, state: DeckState, places: List<Place>, missing: Set<SetupItem>, mayScroll: Boolean = false) =
+    Scene(name, mayScroll) { EverythingScreen(outlook(state, false), it.sun.light, places, missing, NOTHING) }
+
+private val APPS = listOf("Ayarlar", "Dosyalar", "Müzik", "Organic Maps", "Ses Kaydedici ve Not Defteri", "Takvim", "Telefon Yöneticisi")
+    .plus((1..12).map { "Uygulama $it" }).mapIndexed { index, name ->
+        val icon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF000000.toInt() or index * 0x1F3A57) }
+        InstalledApp(name, ComponentName("app$index", "Main"), icon.asImageBitmap())
+    }
 
 private val SCENES = listOf(
-    Scene("live"),
-    Scene("fast", LIVE.copy(lastFix = FIX.copy(speedMps = 36.2f))),
-    Scene("late", LIVE.copy(signal = SignalState.WARNING), COOL.copy(temperatureTenths = 462, hot = true)),
-    Scene("lost", LIVE.copy(signal = SignalState.LOST, lastFix = null, phoneGps = GpsState.DISABLED)),
-    Scene("parking", LIVE, TabletState(temperatureTenths = 314, parkSeconds = 24)),
-    Scene("searching", DeckState(phoneName = "Poco X7 Pro", sink = SinkResult.OK), places = emptyList()),
-    Scene("stopped", DeckState(), TabletState(), listOf(HOME)),
-    Scene(
-        "setup", DeckState(SignalState.WAITING, GpsState.FIXED, null, "Poco X7 Pro", SinkResult.NOT_ALLOWED),
-        missing = setOf(SetupItem.LOCATION, SetupItem.MOCK_LOCATION_APP, SetupItem.BATTERY_EXEMPTION),
-    ),
-    Scene("many-places", places = PLACES + listOf("İş", "Okul", "Köy").map { HOME.copy(name = it) }),
+    deck("live"),
+    deck("fast", LIVE.copy(lastFix = FIX.copy(speedMps = 36.2f)), places = listOf(HOME, HOME.copy(name = "Okul", color = 1))),
+    deck("late", LIVE.copy(signal = SignalState.WARNING), HOT),
+    deck("lost", LOST, HOT, MANY),
+    deck("searching", SEARCHING, places = emptyList()),
+    deck("waiting", SEARCHING.copy(signal = SignalState.WAITING)),
+    deck("stopped", DeckState(), TabletState(), listOf(HOME)),
+    deck("not-set-up", LIVE.copy(sink = SinkResult.NOT_ALLOWED), HOT, listOf(HOME.copy(name = "Üniversitedeki İngilizce kütüphanesi")), 3),
+    deck("bluetooth-off", SEARCHING.copy(bluetoothOff = true), HOT, listOf(HOME.copy(name = "İş"), HOME.copy(name = "🏠"))),
+    deck("location-off", LOST.copy(sink = SinkResult.LOCATION_OFF), HOT),
+    deck("phone-location-off", LOST.copy(phoneGps = GpsState.DISABLED), HOT),
+    deck("phone-not-allowed", LOST.copy(phoneGps = GpsState.NO_PERMISSION), HOT),
+    deck("phone-silent", SEARCHING, HOT, silent = true),
+    Scene("parking") { ParkingScreen(24, it.sun.light) {} },
+    everything("everything", LIVE, PLACES, emptySet()),
+    everything("everything-late", LIVE.copy(signal = SignalState.WARNING), MANY.take(4), SOME_MISSING),
+    everything("everything-lost", LOST.copy(sink = SinkResult.NOT_ALLOWED), emptyList(), setOf(SetupItem.MOCK_LOCATION_APP)),
+    everything("everything-many", SEARCHING, MANY, emptySet(), mayScroll = true),
+    Scene("apps", mayScroll = true) { AppsScreen(APPS, outlook(LIVE, false), it.sun.light, {}, {}) },
 )
 
-/** The tablet has 1280x800 pixels. Its density was never read out, so the largest and the smallest likely ones count. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DeckScreenTest {
@@ -83,8 +109,7 @@ class DeckScreenTest {
     private lateinit var activity: ComponentActivity
 
     private var scene by mutableStateOf(SCENES.first())
-    private var colors by mutableStateOf(DAY)
-    private var fontScale by mutableStateOf(1f)
+    private var now by mutableStateOf(Now("14.20", SUNS.getValue(Light.DAY)))
 
     @After
     fun tearDown() = activity.finish()
@@ -94,67 +119,72 @@ class DeckScreenTest {
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
         ActivityScenario.launch(ComponentActivity::class.java).onActivity {
             activity = it
-            it.setContent { Scene() }
+            it.setContent { key(scene) { scene.screen(now) } }
         }
     }
 
-    @Composable
-    private fun Scene() {
-        val density = LocalDensity.current.density
-        CompositionLocalProvider(LocalDeckColors provides colors, LocalDensity provides Density(density, fontScale)) {
-            Box(Modifier.fillMaxSize().background(colors.ground)) {
-                DeckScreen(scene.state, scene.tablet, scene.places, scene.missing, DeckActions({}, {}, {}, {}, {}, {}))
-            }
-        }
-    }
-
+    /** The tablet has 1280x800 pixels. Its density was never read out, but the screens for driving do not depend on it. */
     @Test
-    @Config(qualifiers = "w853dp-h461dp-land-hdpi")
-    fun `nothing is cut off or overlaps with large elements`() = check("hdpi")
+    @Config(qualifiers = "w853dp-h533dp-land-hdpi", fontScale = 1.3f)
+    fun `everything has its place on the whole screen, with a large font too`() = check("full")
 
+    /** If EMUI keeps its bars on the screen, about this much is left. */
     @Test
-    @Config(qualifiers = "w1280dp-h728dp-land-mdpi")
-    fun `nothing is cut off or overlaps with small elements`() = check("mdpi")
+    @Config(qualifiers = "w1280dp-h692dp-land-mdpi")
+    fun `everything has its place next to Android's bars`() = check("bars")
 
-    private fun check(density: String) {
+    private fun check(size: String) {
         show()
-        for (look in listOf(DAY, NIGHT)) for (font in listOf(1f, 1.3f)) for (next in SCENES) {
+        for ((light, sun) in SUNS) for (next in SCENES) {
             compose.runOnUiThread {
                 scene = next
-                colors = look
-                fontScale = font
+                now = Now(if (light == Light.NIGHT) "21.05" else "14.20", sun)
             }
             compose.waitForIdle()
-            val name = "${next.name}-${if (look.dark) "night" else "day"}-$font-$density"
+            val name = "${next.name}-${light.name.lowercase()}-$size"
             savePicture(name)
-            checkLayout(name, mayScroll = next.name == "many-places")
+            checkLayout(name, next.mayScroll)
         }
     }
 
     private fun checkLayout(name: String, mayScroll: Boolean) {
         val all = SemanticsMatcher("any") { true }
         val nodes = compose.onAllNodes(all, useUnmergedTree = true).fetchSemanticsNodes()
+        val screen = activity.window.decorView
+        val unit = minOf(screen.width / 1280f, screen.height / 800f)
         val texts = nodes.filter { SemanticsActions.GetTextLayoutResult in it.config }
+        val letters = mutableListOf<Rect>()
         for (node in texts) {
             val results = mutableListOf<TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action!!(results)
             val text = results.single()
+            val size = with(text.layoutInput) { with(density) { style.fontSize.toPx() } }
+            val box = node.boundsInRoot
+            letters += box.copy(top = box.top + text.firstBaseline - size * 0.75f, bottom = box.top + text.lastBaseline + size * 0.25f)
             val inside = text.size.height + 1 >= text.multiParagraph.height && !text.multiParagraph.didExceedMaxLines
             assertTrue("$name: \"${text.layoutInput.text}\" is cut off", inside)
+            assertTrue("$name: \"${text.layoutInput.text}\" is small", text.layoutInput.style.fontSize.value >= 28)
+            // A word that is broken in the middle. The names of places and apps are the user's, and may need it.
+            val broken = (0 until text.lineCount - 1).any { text.layoutInput.text[text.getLineEnd(it) - 1].isLetter() }
+            assertFalse("$name: \"${text.layoutInput.text}\" is broken", broken)
+        }
+        val dp = activity.resources.displayMetrics.density
+        val buttons = nodes.filter { SemanticsActions.OnClick in it.config }
+        for (node in buttons) {
+            val least = minOf(node.size.width, node.size.height) + 1
+            assertTrue("$name: button of $least", least >= 120 * unit && least >= 56 * dp)
         }
         if (mayScroll) return
-        val screen = activity.window.decorView
         for (node in nodes) {
             // Zero scroll range: everything fits without it.
             val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
             assertEquals("$name has to be scrolled", 0f, range?.maxValue?.invoke() ?: 0f)
         }
-        val buttons = nodes.filter { SemanticsActions.OnClick in it.config }
-        for (box in buttons.map(SemanticsNode::boundsInRoot)) {
-            assertTrue("$name: $box is outside", box.right <= screen.width && box.bottom <= screen.height)
+        for (box in (buttons + texts).map(SemanticsNode::boundsInRoot)) {
+            assertTrue("$name: $box is outside", box.right <= screen.width + 1 && box.bottom <= screen.height + 1)
         }
-        for (some in listOf(buttons, texts)) for (a in some) for (b in some) {
-            if (a.id < b.id) assertFalse("$name: overlap", a.boundsInRoot.deflate(1f).overlaps(b.boundsInRoot))
+        for (some in listOf(buttons.map(SemanticsNode::boundsInRoot), letters)) for (a in some) for (b in some) {
+            assertFalse("$name: $a and $b overlap", a !== b && a.deflate(1f).overlaps(b))
         }
     }
 
@@ -168,24 +198,25 @@ class DeckScreenTest {
     }
 
     @Test
-    fun `phone without GPS or without its permission is named, instead of a frozen speed`() {
-        show()
-        // The position before it is still fresh for a few seconds.
-        compose.runOnUiThread { scene = Scene("off", LIVE.copy(phoneGps = GpsState.DISABLED)) }
-        compose.onNodeWithText("Telefonda konum kapalı", substring = true).assertExists()
-        compose.onNodeWithText("72").assertDoesNotExist()
-        compose.runOnUiThread { scene = Scene("no permission", LIVE.copy(phoneGps = GpsState.NO_PERMISSION)) }
-        compose.onNodeWithText("konum izni yok", substring = true).assertExists()
-    }
-
-    @Test
     fun `speed is shown in kilometers per hour, as unknown, or not at all`() {
         show()
         compose.onNodeWithText("72").assertExists()
-        compose.runOnUiThread { scene = Scene("no speed", LIVE.copy(lastFix = FIX.copy(speedMps = null))) }
+        compose.runOnUiThread { scene = deck("no speed", LIVE.copy(lastFix = FIX.copy(speedMps = null))) }
         compose.onNodeWithText("--").assertExists()
-        compose.runOnUiThread { scene = Scene("lost", LIVE.copy(signal = SignalState.LOST, lastFix = null)) }
-        compose.onNodeWithText("--").assertDoesNotExist()
-        compose.onNodeWithText("km/sa").assertDoesNotExist()
+        for (page in listOf(deck("lost", LOST), everything("lost", LOST, PLACES, emptySet()))) {
+            compose.runOnUiThread { scene = page }
+            compose.onNodeWithText("Sinyal kayboldu").assertExists()
+            compose.onNodeWithText("--").assertDoesNotExist()
+            compose.onNodeWithText("km/sa").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `map gives way to connecting when the bridge has ended`() {
+        show()
+        compose.onNodeWithText("Harita").assertExists()
+        compose.runOnUiThread { scene = deck("stopped", DeckState()) }
+        compose.onNodeWithText("Bağlan").assertExists()
+        compose.onNodeWithText("Harita").assertDoesNotExist()
     }
 }

@@ -3,6 +3,7 @@ package app.btgpsdeck.deck
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
@@ -14,6 +15,7 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Color.TRANSPARENT
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -48,8 +50,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat.Type.systemBars
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import app.btgpsdeck.core.Light
 import app.btgpsdeck.core.SignalState
+import app.btgpsdeck.deck.apps.AppsScreen
+import app.btgpsdeck.deck.apps.InstalledApp
+import app.btgpsdeck.deck.apps.installedApps
+import app.btgpsdeck.deck.apps.start
 import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.places.OrganicMaps
 import app.btgpsdeck.deck.places.PlacesScreen
@@ -62,10 +72,14 @@ import app.btgpsdeck.deck.ui.BigButton
 import app.btgpsdeck.deck.ui.DAY
 import app.btgpsdeck.deck.ui.DeckActions
 import app.btgpsdeck.deck.ui.DeckScreen
+import app.btgpsdeck.deck.ui.EverythingScreen
 import app.btgpsdeck.deck.ui.Label
 import app.btgpsdeck.deck.ui.LocalDeckColors
 import app.btgpsdeck.deck.ui.NIGHT
-import app.btgpsdeck.deck.ui.rememberNight
+import app.btgpsdeck.deck.ui.Now
+import app.btgpsdeck.deck.ui.ParkingScreen
+import app.btgpsdeck.deck.ui.rememberNow
+import app.btgpsdeck.deck.ui.rememberOutlook
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -94,26 +108,42 @@ class MainActivity : ComponentActivity() {
 
     private val askForPermissions = registerForActivityResult(RequestMultiplePermissions()) { connectOrAsk() }
 
-    private enum class Screen { STATUS, NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, PLACES }
+    private enum class Screen(val isForDriving: Boolean = false) {
+        STATUS(isForDriving = true), EVERYTHING(isForDriving = true), APPS(isForDriving = true),
+        NEEDS_PERMISSION, SETUP, CHOOSE_PHONE, PLACES,
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         openSetupIfAsked(intent)
+        logTablet()
         setContent {
             // Out here, so that no screen starts with an empty list and fills up a moment later.
             val places by store.places.collectAsState(emptyList())
             val state by DeckLinkService.state.collectAsState()
-            val colors = if (rememberNight(state.lastFix)) NIGHT else DAY
-            LaunchedEffect(colors) { drawBehindBars(colors.dark) }
-            CompositionLocalProvider(LocalDeckColors provides colors) {
-                Box(Modifier.fillMaxSize().background(colors.ground).safeDrawingPadding()) { Content(state, places) }
-            }
+            val now = rememberNow(state.lastFix)
+            val colors = if (now.sun.light == Light.NIGHT) NIGHT else DAY
+            // After every look too, as a dialog can bring the bars back.
+            LaunchedEffect(colors, screen.isForDriving, look) { arrangeBars(colors.dark, hidden = screen.isForDriving) }
+            CompositionLocalProvider(LocalDeckColors provides colors) { Content(state, now, places) }
         }
     }
 
-    private fun drawBehindBars(dark: Boolean) {
+    /** What the design could not know about the tablet: see "Not proven until tried" there. */
+    private fun logTablet() {
+        val display = resources.displayMetrics
+        val lowMemory = getSystemService(ActivityManager::class.java).isLowRamDevice
+        val font = resources.configuration.fontScale
+        log("tablet: ${display.widthPixels}x${display.heightPixels}, ${display.densityDpi} dpi, font $font, low memory: $lowMemory")
+    }
+
+    /** The driver gets the whole screen. Android's bars come back for a moment with a swipe from the edge. */
+    private fun arrangeBars(dark: Boolean, hidden: Boolean) {
         val style = if (dark) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
         enableEdgeToEdge(style, style)
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hidden) bars.hide(systemBars()) else bars.show(systemBars())
     }
 
     /** Also runs when the user comes back from pairing or from the developer options. */
@@ -167,32 +197,34 @@ class MainActivity : ComponentActivity() {
         getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty().sortedBy { it.name }
 
     @Composable
-    private fun Content(state: DeckState, places: List<Place>) {
+    private fun Content(state: DeckState, now: Now, places: List<Place>) {
         // The service hears about Bluetooth and the mock location app while this screen is open.
         val missing = remember(visit, look, state.bluetoothOff, state.sink) { missingSettings(this) }
         val phoneChosen = SetupItem.PHONE_CHOSEN !in missing
-        val back = if (phoneChosen) Screen.STATUS else Screen.SETUP
+        val back = if (screen == Screen.APPS) Screen.EVERYTHING else if (phoneChosen) Screen.STATUS else Screen.SETUP
         BackHandler(screen != Screen.NEEDS_PERMISSION && screen != back) { screen = back }
         // There is nothing behind the home app. Without this, Android would close it and start it again.
         BackHandler(screen == back && intent.hasCategory(Intent.CATEGORY_HOME)) {}
 
-        if (screen == Screen.STATUS) {
-            Deck(state, places, missing)
+        if (screen.isForDriving) {
+            Driving(state, now, places, missing)
             return
         }
-        // Each screen starts at its top.
-        key(screen) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 720.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Form(state, places, missing, done = { screen = Screen.STATUS }.takeIf { phoneChosen })
+        Box(Modifier.fillMaxSize().background(LocalDeckColors.current.ground).safeDrawingPadding()) {
+            // Each screen starts at its top.
+            key(screen) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 720.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Form(state, places, missing, done = { screen = Screen.STATUS }.takeIf { phoneChosen })
+                }
             }
         }
     }
 
     @Composable
-    private fun Deck(state: DeckState, places: List<Place>, missing: Set<SetupItem>) {
+    private fun Driving(state: DeckState, now: Now, places: List<Place>, missing: Set<SetupItem>) {
         val tablet by DeckLinkService.tablet.collectAsState()
         // On battery the screen may sleep, and that then ends the bridge. At home on the charger nobody answers, so the
         // screen waits for the phone only for a while. Once it is dark, a phone that answers does not light it again.
@@ -213,19 +245,33 @@ class MainActivity : ComponentActivity() {
                 openMap = { if (!map.openMap()) screen = Screen.SETUP },
                 openPlace = { if (!map.openPlace(it)) screen = Screen.SETUP },
                 editPlaces = { screen = Screen.PLACES },
-                setup = { screen = Screen.SETUP },
                 connect = ::connectOrAsk,
-                keepOn = { DeckLinkService.keepOn(this) },
+                home = { screen = Screen.STATUS },
+                everything = { screen = Screen.EVERYTHING },
+                apps = { screen = Screen.APPS },
+                setup = { screen = Screen.SETUP },
+                tabletSettings = { open(Intent(Settings.ACTION_SETTINGS)) },
             )
         }
-        DeckScreen(state, tablet, places, missing, actions)
+        val outlook = rememberOutlook(state)
+        val light = now.sun.light
+        val parkSeconds = tablet.parkSeconds
+        when {
+            parkSeconds != null -> ParkingScreen(parkSeconds, light) { DeckLinkService.keepOn(this) }
+            screen == Screen.EVERYTHING -> EverythingScreen(outlook, light, places, missing, actions)
+            screen == Screen.APPS -> {
+                val apps by produceState<List<InstalledApp>?>(null, visit) { value = installedApps(this@MainActivity) }
+                AppsScreen(apps, outlook, light, open = { open(it.start(), R.string.cannot_open_app) }, actions.home)
+            }
+            else -> DeckScreen(outlook, tablet, now, places, missing.size, actions)
+        }
     }
 
     /** Everything that is done while standing still. */
     @Composable
     private fun Form(state: DeckState, places: List<Place>, missing: Set<SetupItem>, done: (() -> Unit)?) {
         when (screen) {
-            Screen.STATUS -> Unit
+            Screen.STATUS, Screen.EVERYTHING, Screen.APPS -> Unit // For driving.
             Screen.NEEDS_PERMISSION -> {
                 Label(stringResource(R.string.bluetooth_permission))
                 BigButton(stringResource(R.string.allow)) {
@@ -238,8 +284,12 @@ class MainActivity : ComponentActivity() {
                     value = null
                     value = hasTurkishVoice(this@MainActivity)
                 }
+                val tablet by DeckLinkService.tablet.collectAsState()
                 SetupScreen(
-                    missing, voice, ::open,
+                    missing, voice,
+                    phone = DeckLinkService.findSource(this)?.name,
+                    degrees = tablet.temperatureTenths?.let { Math.floorDiv(it, 10) },
+                    open = { open(it) },
                     choosePhone = { screen = Screen.CHOOSE_PHONE },
                     shareLog = ::shareLog,
                     done = done,
@@ -262,7 +312,7 @@ class MainActivity : ComponentActivity() {
         if (phones.isEmpty()) {
             Label(stringResource(R.string.no_paired_phone))
             BigButton(stringResource(R.string.setup_bluetooth_button)) {
-                settingsPage(SetupItem.BLUETOOTH, this)?.let(::open)
+                settingsPage(SetupItem.BLUETOOTH, this)?.let { open(it) }
             }
         }
         for (phone in phones) {
@@ -275,15 +325,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A manufacturer may leave a settings page out, or keep it for its own apps. */
-    private fun open(page: Intent) {
+    /** A manufacturer may leave a settings page out, or keep it for its own apps. An app may just have been removed. */
+    private fun open(page: Intent, problem: Int = R.string.cannot_open) {
         try {
             startActivity(page)
             return
         } catch (_: ActivityNotFoundException) {
         } catch (_: SecurityException) {
         }
-        Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_LONG).show()
+        Toast.makeText(this, problem, Toast.LENGTH_LONG).show()
     }
 
     private fun shareLog() {

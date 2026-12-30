@@ -34,13 +34,16 @@ private fun help(item: SetupItem, context: Context) = when (item) {
 fun nameOf(item: SetupItem, context: Context): String = context.getString(help(item, context).name)
 
 /**
- * Every setting as done or missing. [turkishVoice] is null until the speech engine has answered. [done] is null while
- * there is nothing to go back to.
+ * Every setting as done or missing. [turkishVoice] is null until the speech engine has answered. [phone] is the name of
+ * the chosen one, and [degrees] the temperature of the battery while the bridge runs. [done] is null while there is
+ * nothing to go back to.
  */
 @Composable
 internal fun SetupScreen(
     missing: Set<SetupItem>,
     turkishVoice: Boolean?,
+    phone: String?,
+    degrees: Int?,
     open: (Intent) -> Unit,
     choosePhone: () -> Unit,
     shareLog: () -> Unit,
@@ -77,6 +80,11 @@ internal fun SetupScreen(
     Label(stringResource(R.string.setup_home_help))
     BigButton(stringResource(R.string.setup_home_button)) { open(Intent(Settings.ACTION_HOME_SETTINGS)) }
 
-    if (SetupItem.PHONE_CHOSEN !in missing) BigButton(stringResource(R.string.change_phone), onClick = choosePhone)
+    Label(stringResource(R.string.setup_now), size = 24.sp)
+    if (phone != null) {
+        Label(stringResource(R.string.chosen_phone, phone))
+        BigButton(stringResource(R.string.change_phone), onClick = choosePhone)
+    }
+    if (degrees != null) Label(stringResource(R.string.tablet_temperature, degrees))
     BigButton(stringResource(R.string.share_log), onClick = shareLog)
 }
