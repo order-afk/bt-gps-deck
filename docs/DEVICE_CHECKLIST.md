@@ -55,8 +55,8 @@ Open BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, w
 - [ ] Both apps swiped away and the phone locked in a pocket: open BT GPS Tablet, it says "Canlı". Note how long it took.
       This is the most important line of the list. If it fails, send both logs before anything else.
 - [ ] Organic Maps shows the position.
-- [ ] **"Tümü" > "Kurulum" > "Kayıtları paylaş": send the line that begins with `tablet:`.** It says how sharp the screen is
-      and whether Android counts this tablet as low on memory. The music screen and the buttons over the map depend on it.
+- [x] "Tümü" > "Kurulum" > "Kayıtları paylaş": the line that begins with `tablet:`. 2026-12-30: `1224x800, 240 dpi, font 1.0,
+      low memory: false`, so the names of songs and the buttons over the map are possible.
 - [ ] The main screen fills the whole tablet, without Android's bars. Nothing is cut off or overlaps. Take a picture of it.
       A swipe from the edge brings the bars back for a moment.
 - [ ] The clock is right, and the sun is about as high as outside. After sunset the screen is dark.
@@ -64,6 +64,14 @@ Open BT GPS Tablet **before** Organic Maps: the map looks for a GPS only once, w
       each on the main screen: Organic Maps opens at the right spot with the whole name. Places from before the update are
       still there, and each has its own color.
 - [ ] "Tümü": every button leads where its name says. "Uygulamalar" shows all apps and opens them.
+- [ ] **Music, before giving any permission:** play something in a music app, then open the deck. The round button pauses and
+      resumes it, the one next to it goes to the next song. Tap "Müzik" there: the large buttons do the same.
+- [ ] Close the music app completely and press "Çal": either the music starts, or after 4 seconds the list of apps opens.
+- [ ] "Tümü" > "Kurulum" > "Bildirim erişimini aç" opens a page where BT GPS Tablet can be switched on. Then the name, the
+      artist and the cover of the song are there, and the screen takes the color of the cover. Still so after a restart of
+      the tablet.
+- [ ] "Parlaklık iznini aç" does the same for the second bar. Both bars follow the finger. At the bottom the directions can
+      still be heard, and the screen can still be read.
 - [ ] Two taps in Organic Maps are left: "Varış yeri", then "Başla". The first time it also asks "Kabul Et". Note it if there
       are more. While it guides to one place, tapping the other one on the deck replaces the route with the same two taps.
 
@@ -127,6 +135,7 @@ running.
 - [ ] The directions come through the car's speakers, and so do the two apps' warnings. Note any hum while charging.
 - [ ] Directions and street names are understood at 100 km/h with the windows closed.
 - [ ] "Turn right" comes in time, not after the corner.
+- [ ] With music on, the directions can be understood, and the music comes back after each of them.
 
 ## 9. Parking
 

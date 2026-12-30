@@ -35,6 +35,8 @@ class MusicColorsTest {
                 val contrast = contrast(pair.first, pair.second)
                 assertTrue("$name of $seed, dark $dark: only $contrast", contrast >= 7.0)
             }
+            val level = contrast(bar, track)
+            assertTrue("level of $seed, dark $dark: only $level", level >= 3.0)
         }
     }
 
@@ -42,6 +44,7 @@ class MusicColorsTest {
     fun `nothing large shines in the dark`() {
         for (seed in seeds) with(musicColors(seed, dark = true)) {
             for (area in listOf(flood, side, play)) assertTrue("$seed shines", luminance(area) <= 0.1)
+            assertTrue("bar of $seed shines", luminance(bar) <= 0.35)
         }
     }
 

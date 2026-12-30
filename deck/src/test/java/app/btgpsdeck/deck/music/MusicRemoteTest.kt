@@ -145,6 +145,18 @@ class MusicRemoteTest {
     }
 
     @Test
+    fun `position without a time says nothing about now`() {
+        grant()
+        val player = player(PlaybackState.STATE_PLAYING, song("Bir"))
+        remote.start()
+        val untimed = PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 5000, 1f, 0).build()
+        shadowOf(player).executeOnPlaybackStateChanged(untimed)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(remote.music.value.playing)
+        assertNull(remote.music.value.progress)
+    }
+
+    @Test
     fun `stops listening, and looks again when the deck comes back`() {
         grant()
         val player = player(PlaybackState.STATE_PLAYING, song("Bir"))

@@ -42,11 +42,11 @@ media keys and only knows whether something plays. The colors of the music scree
 **Produces:**
 ```kotlin
 data class CoverSeed(val lightness: Double, val chroma: Double, val hue: Double) // of(argb: IntArray), ofColor(argb: Int), GREY
-data class MusicColors(val flood: Int, val onFlood: Int, val soft: Int, val track: Int, val side: Int, val play: Int, val onPlay: Int)
+data class MusicColors(val flood: Int, val onFlood: Int, val soft: Int, val track: Int, val bar: Int, val side: Int, val play: Int, val onPlay: Int)
 fun musicColors(seed: CoverSeed, dark: Boolean): MusicColors
 ```
 
-- [ ] `MusicColorsTest`: over many hues, lightnesses and chromas, by day and in the dark: text at least 7:1 on `flood`, `side`
+- [x] `MusicColorsTest`: over many hues, lightnesses and chromas, by day and in the dark: text at least 7:1 on `flood`, `side`
       and `play`. In the dark no luminance above 0.1. A picture that is mostly grey with a red spot gives red.
 
 ### Task 2: Remote control
@@ -68,21 +68,21 @@ internal class MusicRemote(context: Context) {
 internal class Levels(context: Context) { val volume: Float; val brightness: Float?; fun changeVolume(level: Float); fun changeBrightness(level: Float) }
 ```
 
-- [ ] Without access: playing follows Android's list of active players, and the buttons send media keys.
-- [ ] With access: title, artist, cover, duration and position of the player that plays, or else of the first one.
-- [ ] The volume never goes to 0, as the directions use the same one. Using the brightness bar switches automatic brightness off.
+- [x] Without access: playing follows Android's list of active players, and the buttons send media keys.
+- [x] With access: title, artist, cover, duration and position of the player that plays, or else of the first one.
+- [x] The volume never goes to 0, as the directions use the same one. Using the brightness bar switches automatic brightness off.
 
 ### Task 3: Screens
 
 **Files:** Create `ui/MusicScreen.kt`. Modify `ui/DeckScreen.kt`, `ui/EverythingScreen.kt`, `ui/Ground.kt`, `ui/Palette.kt`,
 `setup/SetupScreen.kt`, `MainActivity.kt`, strings, icons and the tests of all these.
 
-- [ ] Ground 430, 200, 200, 330, 120. The block shows title and artist, and leads to the music screen. Two buttons: play or
+- [x] Ground 430, 200, 200, 330, 120. The block shows title and artist, and leads to the music screen. Two buttons: play or
       pause, and next.
-- [ ] Music screen: cover, title, artist, progress, volume, brightness. Below: home, back, play or pause, next.
-- [ ] "Tümü" gets "Müzik". The setup gets "Müzik (istersen)" with the two permissions.
-- [ ] `DeckScreenTest` in three lights, `MainActivityTest` for the way there, back and to the apps.
+- [x] Music screen: cover, title, artist, progress, volume, brightness. Below: home, back, play or pause, next.
+- [x] "Tümü" gets "Müzik". The setup gets "Müzik (istersen)" with the two permissions.
+- [x] `DeckScreenTest` in three lights, `MainActivityTest` for the way there, back and to the apps.
 
 ### Task 4: Documents and gate
 
-- [ ] `DEVICE_CHECKLIST.md`, "As built in step 2" in the design, `./scripts/qa-gate.sh` once, pull request.
+- [x] `DEVICE_CHECKLIST.md`, "As built in step 2" in the design, `./scripts/qa-gate.sh` once, pull request.

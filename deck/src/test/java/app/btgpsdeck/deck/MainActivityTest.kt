@@ -3,18 +3,21 @@ package app.btgpsdeck.deck
 import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.Application
+import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Looper
+import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.view.KeyEvent
 import android.view.View
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -38,6 +41,7 @@ import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.link.SendingPhone
 import app.btgpsdeck.deck.location.TestProviders
+import app.btgpsdeck.deck.music.MusicAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -52,6 +56,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowTextToSpeech
 import org.robolectric.shadows.ShadowToast
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [TestProviders::class])
@@ -469,6 +474,84 @@ class MainActivityTest {
             assertEquals(0, bars())
             button(R.string.done).performClick()
             assertEquals(hidden, bars())
+        }
+    }
+
+    private fun pressedKeys() = shadowOf(app.getSystemService(AudioManager::class.java)).dispatchedMediaKeyEvents
+        .filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode }
+
+    private fun letPass(seconds: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(seconds, TimeUnit.SECONDS)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `music is commanded from the home screen and from its own`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithContentDescription(app.getString(R.string.next_song)).assertHeightIsAtLeast(120.dp).performClick()
+            sign(R.string.music).performClick()
+            sign(R.string.next_song).performClick()
+            sign(R.string.previous_song).performClick()
+            val skips = listOf(KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            assertEquals(skips, pressedKeys())
+            text(app.getString(R.string.music_name_hint)).assertIsDisplayed()
+            it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+            isAtHome()
+            sign(R.string.everything).performClick()
+            sign(R.string.music).performClick()
+            sign(R.string.play)
+            sign(R.string.go_home).performClick()
+            isAtHome()
+        }
+    }
+
+    @Test
+    fun `play without a player leads to the apps, but not somebody who has moved on`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            sign(R.string.music).performClick()
+            sign(R.string.play).performClick()
+            text(app.getString(R.string.music_starting)).assertIsDisplayed()
+            sign(R.string.go_home).performClick()
+            letPass(seconds = 5)
+            isAtHome()
+            assertNull(ShadowToast.getTextOfLatestToast())
+
+            compose.onNodeWithContentDescription(app.getString(R.string.play)).performClick()
+            it.moveToState(Lifecycle.State.CREATED) // The map was opened meanwhile.
+            letPass(seconds = 5)
+            it.moveToState(Lifecycle.State.RESUMED)
+            isAtHome()
+
+            compose.onNodeWithContentDescription(app.getString(R.string.play)).performClick()
+            letPass(seconds = 5)
+            assertEquals(app.getString(R.string.music_nothing), ShadowToast.getTextOfLatestToast())
+            compose.onNodeWithContentDescription(app.getString(R.string.play)).assertDoesNotExist()
+            sign(R.string.go_home)
+        }
+    }
+
+    @Test
+    fun `names of songs and the brightness are offered in the setup, and are never missing`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        val ops = shadowOf(app.getSystemService(AppOpsManager::class.java))
+        fun mayWrite(mode: Int) = ops.setMode(AppOpsManager.OPSTR_WRITE_SETTINGS, Process.myUid(), app.packageName, mode)
+        mayWrite(AppOpsManager.MODE_ERRORED)
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SETUP)).use {
+            button(R.string.setup_songs_button).performClick()
+            assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, shadowOf(app).nextStartedActivity.action)
+            button(R.string.setup_brightness_button).performClick()
+            assertEquals(Settings.ACTION_MANAGE_WRITE_SETTINGS, shadowOf(app).nextStartedActivity.action)
+
+            it.moveToState(Lifecycle.State.CREATED)
+            shadowOf(app.getSystemService(NotificationManager::class.java))
+                .setNotificationListenerAccessGranted(MusicAccess.component(app), true)
+            mayWrite(AppOpsManager.MODE_ALLOWED)
+            it.moveToState(Lifecycle.State.RESUMED)
+            for (name in listOf(R.string.setup_songs, R.string.setup_brightness)) {
+                text(app.getString(R.string.item_done, app.getString(name))).performScrollTo()
+            }
         }
     }
 

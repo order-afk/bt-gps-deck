@@ -61,6 +61,16 @@
     <string name="missing_count">%d eksik</string>
     <string name="go_home">Ana ekran</string>
     <string name="apps">Uygulamalar</string>
+    <string name="music">Müzik</string>
+    <string name="play">Çal</string>
+    <string name="pause">Duraklat</string>
+    <string name="next_song">İleri</string>
+    <string name="previous_song">Geri</string>
+    <string name="music_starting">Başlatılıyor…</string>
+    <string name="music_nothing">Çalan bir uygulama bulunamadı. Buradan bir müzik uygulaması aç.</string>
+    <string name="music_name_hint">Şarkı adı için: Tümü &gt; Kurulum</string>
+    <string name="volume">Ses</string>
+    <string name="brightness">Parlaklık</string>
     <string name="tablet_settings">Tablet ayarları</string>
     <string name="cannot_open_app">Bu uygulama açılmadı.</string>
     <string name="add_place">Yer ekle</string>
@@ -113,6 +123,14 @@
     <string name="setup_app_launch">Ayarlar\'da \"Uygulama başlatma\" diye ara, BT GPS Tablet\'i elle yönetime al ve üç anahtarı da aç. Yoksa EMUI bu uygulamayı yolda kapatabilir.</string>
     <string name="setup_app_launch_button">Ayarları aç</string>
     <string name="setup_map_voice">Organic Maps ayarlarında \"Sesli Yönlendirme\" açık, \"Ses Dili\" Türkçe olsun.</string>
+
+    <string name="setup_music">Müzik (istersen)</string>
+    <string name="setup_songs">Şarkı adı ve kapağı</string>
+    <string name="setup_songs_help">Müzik düğmeleri izinsiz çalışır. Şarkının adını ve kapağını da görmek istersen BT GPS Tablet\'e bildirim erişimi ver. Android şarkı adını yalnız bu izinle gösteriyor; uygulama bildirimlerini okumaz.</string>
+    <string name="setup_songs_button">Bildirim erişimini aç</string>
+    <string name="setup_brightness">Parlaklık çubuğu</string>
+    <string name="setup_brightness_help">Müzik ekranında parlaklık çubuğu da olsun istersen sistem ayarlarını değiştirme izni ver. Çubuğu kullanınca otomatik parlaklık kapanır.</string>
+    <string name="setup_brightness_button">Parlaklık iznini aç</string>
 
     <string name="setup_home">Ana ekran (istersen)</string>
     <string name="setup_home_help">BT GPS Tablet\'i ana ekran seçersen tablet uyanınca bu ekran gelir. Eski ana ekrana da aynı düğmeden dönersin.</string>

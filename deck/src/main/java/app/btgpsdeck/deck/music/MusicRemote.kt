@@ -147,7 +147,7 @@ internal class MusicRemote(private val context: Context) {
             get() = playback?.state in PLAYING
 
         val progress: Progress?
-            get() = playback?.takeIf { it.position >= 0 }?.let {
+            get() = playback?.takeIf { it.position >= 0 && it.lastPositionUpdateTime > 0 }?.let {
                 Progress(it.position, if (isPlaying) it.playbackSpeed else 0f, it.lastPositionUpdateTime)
             }
 

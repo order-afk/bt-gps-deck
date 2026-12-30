@@ -9,8 +9,9 @@ data class MusicColors(
     val onFlood: Int,
     /** Quieter words on [flood]. */
     val soft: Int,
-    /** The empty part of a bar on [flood]. */
+    /** The empty part of a bar on [flood], and the full one. */
     val track: Int,
+    val bar: Int,
     /** The buttons left and right of [play], with [onFlood] on them. */
     val side: Int,
     val play: Int,
@@ -43,10 +44,10 @@ private fun day(seed: CoverSeed): MusicColors {
     val chroma = if (!seed.isGrey && seed.lightness < 0.68) minOf(seed.chroma * 1.15, 0.20) else seed.chroma
     if (!seed.isGrey && (seed.lightness >= 0.68 || seed.hue in YELLOW_HUES)) {
         val flood = Oklch(maxOf(seed.lightness, 0.80), chroma.coerceIn(0.09, 0.16), seed.hue).toArgb()
-        return build(flood, INK, side = mix(flood, WHITE, 0.35), play = INK, onPlay = flood)
+        return build(flood, INK, side = mix(flood, WHITE, 0.35), play = INK, onPlay = flood, track = mix(flood, INK, 0.28), bar = INK)
     }
     val flood = Oklch(minOf(seed.lightness, 0.56), chroma, seed.hue).darkenedFor(WHITE)
-    return build(flood, WHITE, side = mix(flood, BLACK, 0.35), play = WHITE, onPlay = flood)
+    return build(flood, WHITE, side = mix(flood, BLACK, 0.35), play = WHITE, onPlay = flood, track = mix(flood, WHITE, 0.28), bar = WHITE)
 }
 
 private fun night(seed: CoverSeed): MusicColors {
@@ -54,13 +55,15 @@ private fun night(seed: CoverSeed): MusicColors {
     val flood = Oklch(0.42, minOf(seed.chroma, 0.13), hue).darkenedFor(NIGHT_INK)
     // As bright as it can be without shining: the largest button is still found first.
     val play = shares(0.30).map { mix(flood, WHITE, it) }.first { contrast(NIGHT_INK, it) >= READABLE }
-    return build(flood, NIGHT_INK, side = mix(flood, BLACK, 0.35), play = play, onPlay = NIGHT_INK)
+    val side = mix(flood, BLACK, 0.35)
+    // The bars are large, so the full part is dimmer than words, and the empty one darker than the screen.
+    return build(flood, NIGHT_INK, side, play, onPlay = NIGHT_INK, track = side, bar = mix(NIGHT_INK, flood, 0.45))
 }
 
-private fun build(flood: Int, onFlood: Int, side: Int, play: Int, onPlay: Int) = MusicColors(
+private fun build(flood: Int, onFlood: Int, side: Int, play: Int, onPlay: Int, track: Int, bar: Int) = MusicColors(
     flood, onFlood,
     soft = shares(0.30).map { mix(onFlood, flood, it) }.first { contrast(it, flood) >= READABLE },
-    track = mix(flood, onFlood, 0.28), side, play, onPlay,
+    track, bar, side, play, onPlay,
 )
 
 /** From [most] down to nothing. */

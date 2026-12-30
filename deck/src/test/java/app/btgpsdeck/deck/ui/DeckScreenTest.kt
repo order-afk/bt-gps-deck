@@ -3,6 +3,7 @@ package app.btgpsdeck.deck.ui
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -26,6 +28,7 @@ import app.btgpsdeck.core.GpsState
 import app.btgpsdeck.core.Light
 import app.btgpsdeck.core.SignalState
 import app.btgpsdeck.core.Sun
+import app.btgpsdeck.core.cover.CoverSeed
 import app.btgpsdeck.deck.DeckState
 import app.btgpsdeck.deck.Place
 import app.btgpsdeck.deck.SetupItem
@@ -33,6 +36,9 @@ import app.btgpsdeck.deck.SinkResult
 import app.btgpsdeck.deck.TabletState
 import app.btgpsdeck.deck.apps.AppsScreen
 import app.btgpsdeck.deck.apps.InstalledApp
+import app.btgpsdeck.deck.music.Music
+import app.btgpsdeck.deck.music.Progress
+import app.btgpsdeck.deck.music.Song
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,14 +66,37 @@ private val SOME_MISSING = setOf(SetupItem.LOCATION, SetupItem.MOCK_LOCATION_APP
 
 private val SUNS = mapOf(Light.DAY to Sun(50.0, -20.0), Light.LOW to Sun(1.0, 85.0), Light.NIGHT to Sun(-40.0, 170.0))
 
-private class Scene(val name: String, val mayScroll: Boolean = false, val screen: @Composable (Now) -> Unit)
+/** [mayCut] is the user's text that is too long for its place on purpose. */
+private class Scene(
+    val name: String, val mayScroll: Boolean = false, val mayCut: String? = null, val screen: @Composable (Now) -> Unit,
+)
 
-private val NOTHING = DeckActions({}, {}, {}, {}, {}, {}, {}, {}, {})
+private val NOTHING = DeckActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
 private fun deck(
     name: String, state: DeckState = LIVE, tablet: TabletState = COOL, places: List<Place> = PLACES, missing: Int = 0,
-    silent: Boolean = false,
-) = Scene(name) { DeckScreen(outlook(state, silent), tablet, it, places, missing, NOTHING) }
+    silent: Boolean = false, music: Music = SONG,
+) = Scene(name, mayCut = music.song?.title?.takeIf { it.length > 12 }) {
+    DeckScreen(outlook(state, silent), tablet, it, places, music, missing, NOTHING)
+}
+
+private val SONG = Music(
+    playing = true, hasAccess = true, player = "Müzik çalar",
+    song = Song("Şarkı adı", "Sanatçı", cover = null, seed = null, durationMs = 210_000),
+    progress = Progress(72_000, 0f, 0),
+)
+private const val LONG = "Bir şarkının çok uzun, neredeyse bitmeyen ve ekrana zor sığan adı (canlı kayıt, 2004)"
+
+private fun named(title: String, artist: String? = "Sanatçı", cover: ImageBitmap? = null, seed: CoverSeed? = null) =
+    SONG.copy(song = SONG.song!!.copy(title = title, artist = artist, cover = cover, seed = seed))
+
+private fun picture(width: Int, height: Int, color: Long) = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+    eraseColor(color.toInt())
+    Canvas(this).drawCircle(width / 2f, height / 2f, height / 3f, Paint().apply { this.color = 0xFFF2C230.toInt() })
+}.asImageBitmap()
+
+private fun music(name: String, music: Music, state: DeckState = LIVE, brightness: Float? = 0.8f, mayCut: String? = null) =
+    Scene(name, mayCut = mayCut) { MusicScreen(music, Bars(0.6f, brightness, {}, {}), outlook(state, false), it.sun.light, NOTHING) }
 
 private fun everything(name: String, state: DeckState, places: List<Place>, missing: Set<SetupItem>, mayScroll: Boolean = false) =
     Scene(name, mayScroll) { EverythingScreen(outlook(state, false), it.sun.light, places, missing, NOTHING) }
@@ -93,8 +122,18 @@ private val SCENES = listOf(
     deck("phone-not-allowed", LOST.copy(phoneGps = GpsState.NO_PERMISSION), HOT),
     deck("phone-silent", SEARCHING, HOT, silent = true),
     Scene("parking") { ParkingScreen(24, it.sun.light) {} },
+    deck("nothing-plays", music = Music()),
+    deck("long-song", music = named(LONG).copy(starting = true, playing = false)),
+    music("music", SONG),
+    music("music-cover", named("Kırmızı", cover = picture(400, 400, 0xFF9A1428), seed = CoverSeed.ofColor(0xFF9A1428.toInt()))),
+    music("music-white-cover", named("Beyaz", cover = picture(640, 360, 0xFFFFFFFF), seed = CoverSeed.GREY)),
+    music("music-yellow", named("Sarı", cover = picture(300, 420, 0xFFE8C81E), seed = CoverSeed.ofColor(0xFFE8C81E.toInt()))),
+    music("music-long", named(LONG, artist = LONG), brightness = null, mayCut = LONG),
+    music("music-long-word", named("Karşıyakalılardan"), LIVE.copy(signal = SignalState.WARNING)),
+    music("music-unknown", Music(), LOST),
+    music("music-starting", Music(starting = true, hasAccess = true, player = "Müzik çalar"), SEARCHING, brightness = null),
     everything("everything", LIVE, PLACES, emptySet()),
-    everything("everything-late", LIVE.copy(signal = SignalState.WARNING), MANY.take(4), SOME_MISSING),
+    everything("everything-late", LIVE.copy(signal = SignalState.WARNING), MANY.take(3), SOME_MISSING),
     everything("everything-lost", LOST.copy(sink = SinkResult.NOT_ALLOWED), emptyList(), setOf(SetupItem.MOCK_LOCATION_APP)),
     everything("everything-many", SEARCHING, MANY, emptySet(), mayScroll = true),
     Scene("apps", mayScroll = true) { AppsScreen(APPS, outlook(LIVE, false), it.sun.light, {}, {}) },
@@ -143,11 +182,11 @@ class DeckScreenTest {
             compose.waitForIdle()
             val name = "${next.name}-${light.name.lowercase()}-$size"
             savePicture(name)
-            checkLayout(name, next.mayScroll)
+            checkLayout(name, next.mayScroll, next.mayCut)
         }
     }
 
-    private fun checkLayout(name: String, mayScroll: Boolean) {
+    private fun checkLayout(name: String, mayScroll: Boolean, mayCut: String?) {
         val all = SemanticsMatcher("any") { true }
         val nodes = compose.onAllNodes(all, useUnmergedTree = true).fetchSemanticsNodes()
         val screen = activity.window.decorView
@@ -161,7 +200,8 @@ class DeckScreenTest {
             val size = with(text.layoutInput) { with(density) { style.fontSize.toPx() } }
             val box = node.boundsInRoot
             letters += box.copy(top = box.top + text.firstBaseline - size * 0.75f, bottom = box.top + text.lastBaseline + size * 0.25f)
-            val inside = text.size.height + 1 >= text.multiParagraph.height && !text.multiParagraph.didExceedMaxLines
+            val isWhole = !text.multiParagraph.didExceedMaxLines || text.layoutInput.text.text == mayCut
+            val inside = text.size.height + 1 >= text.multiParagraph.height && isWhole
             assertTrue("$name: \"${text.layoutInput.text}\" is cut off", inside)
             assertTrue("$name: \"${text.layoutInput.text}\" is small", text.layoutInput.style.fontSize.value >= 28)
             // A word that is broken in the middle. The names of places and apps are the user's, and may need it.

@@ -2,6 +2,7 @@ package app.btgpsdeck.deck.setup
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -35,8 +36,8 @@ fun nameOf(item: SetupItem, context: Context): String = context.getString(help(i
 
 /**
  * Every setting as done or missing. [turkishVoice] is null until the speech engine has answered. [phone] is the name of
- * the chosen one, and [degrees] the temperature of the battery while the bridge runs. [done] is null while there is
- * nothing to go back to.
+ * the chosen one, and [degrees] the temperature of the battery while the bridge runs. [mayNameSongs] and
+ * [maySetBrightness] are optional, and so never missing. [done] is null while there is nothing to go back to.
  */
 @Composable
 internal fun SetupScreen(
@@ -44,6 +45,8 @@ internal fun SetupScreen(
     turkishVoice: Boolean?,
     phone: String?,
     degrees: Int?,
+    mayNameSongs: Boolean,
+    maySetBrightness: Boolean,
     open: (Intent) -> Unit,
     choosePhone: () -> Unit,
     shareLog: () -> Unit,
@@ -75,6 +78,22 @@ internal fun SetupScreen(
     // The search finds the setting wherever EMUI keeps it. Its own page cannot be opened from another app.
     BigButton(stringResource(R.string.setup_app_launch_button)) { open(Intent(Settings.ACTION_SETTINGS)) }
     Label(stringResource(R.string.setup_map_voice))
+
+    Label(stringResource(R.string.setup_music), size = 24.sp)
+    if (mayNameSongs) {
+        Label(stringResource(R.string.item_done, stringResource(R.string.setup_songs)))
+    } else {
+        Label(stringResource(R.string.setup_songs_help))
+        BigButton(stringResource(R.string.setup_songs_button)) { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+    }
+    if (maySetBrightness) {
+        Label(stringResource(R.string.item_done, stringResource(R.string.setup_brightness)))
+    } else {
+        Label(stringResource(R.string.setup_brightness_help))
+        BigButton(stringResource(R.string.setup_brightness_button)) {
+            open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        }
+    }
 
     Label(stringResource(R.string.setup_home), size = 24.sp)
     Label(stringResource(R.string.setup_home_help))

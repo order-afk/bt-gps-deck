@@ -163,6 +163,23 @@ What the drawings did not say, or what came out differently. All of it is **[cal
   visible, also in the list of apps.
 - The setup and the form for places keep Android's bars, because they need the keyboard and the way back.
 
+## As built in step 2
+
+All of it is **[call]**.
+
+- **No notification is read, and nothing keeps running for the access.** The listener leaves as soon as Android connects it. In
+  Android 10 the names of songs depend on the user's grant, not on a connected listener.
+- With notification access the buttons go to the player that is shown. Without it they are media keys, which Android sends
+  to the player that was heard last.
+- When play gets no answer within 4 s, the list of apps opens with a short message. That is how "nothing can be resumed" is
+  found out, as Android does not tell. It does not happen to a driver who has gone to another screen meanwhile.
+- The volume bar never reaches silence, because Organic Maps speaks with the same volume. To have no music, pause it.
+- Using the brightness bar switches Android's automatic brightness off, as it would take the change back.
+- When something is wrong with the position, "Ana ekran" on the music screen turns into a yellow warning with the reason. No
+  message comes while the deck is in front, so the driver would not see it otherwise.
+- At night covers are dimmed. The large bars and letters are dimmer than words.
+- "Tümü" has one more button, so with three places both rows are full, and from four on it scrolls.
+
 ## Left to the builder
 
 How the landscape is drawn, how the state maps to a sky, file structure, and the exact shapes and colors within the rules

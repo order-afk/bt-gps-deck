@@ -1,0 +1,302 @@
+package app.btgpsdeck.deck.ui
+
+import android.os.SystemClock
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.btgpsdeck.core.Light
+import app.btgpsdeck.core.cover.CoverSeed
+import app.btgpsdeck.core.cover.MusicColors
+import app.btgpsdeck.core.cover.musicColors
+import app.btgpsdeck.deck.R
+import app.btgpsdeck.deck.music.Music
+import app.btgpsdeck.deck.music.Song
+import kotlinx.coroutines.delay
+
+/** What the two tall bars show and change, from 0 to 1. Without a [brightness] its bar is not there. */
+internal class Bars(
+    val volume: Float, val brightness: Float?, val changeVolume: (Float) -> Unit, val changeBrightness: (Float) -> Unit,
+)
+
+@Composable
+private fun titleOf(music: Music): String = music.song?.title ?: music.player ?: stringResource(R.string.music)
+
+/** What there is to say besides the title. */
+@Composable
+private fun lineOf(music: Music): String? = when {
+    music.starting -> stringResource(R.string.music_starting)
+    music.song != null -> music.song.artist ?: music.player
+    else -> null
+}
+
+/** On the home screen: what plays, and the two buttons that are needed most. The words lead to the music screen. */
+@Composable
+internal fun MusicBlock(music: Music, palette: Palette, modifier: Modifier, actions: DeckActions) {
+    Column(modifier.background(palette.music)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().clickable(role = Role.Button, onClick = actions.music)
+                .padding(start = 28.dp, top = 28.dp, end = 20.dp),
+        ) {
+            Label(titleOf(music), palette.onGround, 40.sp, weight = FontWeight.ExtraBold, maxLines = 1, lineHeight = 1.15.em)
+            lineOf(music)?.let { Label(it, palette.soft, 28.sp, maxLines = 1) }
+        }
+        Row(Modifier.padding(start = 28.dp, bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            RoundButton(toggleText(music), toggleIcon(music), palette.music, palette.play, actions.toggleMusic)
+            RoundButton(stringResource(R.string.next_song), R.drawable.ic_next, palette.onGround, Color.Transparent, actions.nextSong)
+        }
+    }
+}
+
+/** Already the other one while the player starts, so that the tap is seen. */
+private fun toggleIcon(music: Music) = if (music.playing || music.starting) R.drawable.ic_pause else R.drawable.ic_play
+
+@Composable
+private fun toggleText(music: Music) =
+    stringResource(if (music.playing || music.starting) R.string.pause else R.string.play)
+
+@Composable
+private fun RoundButton(name: String, icon: Int, ink: Color, ground: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.size(120.dp).clip(CircleShape).background(ground).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, ink, 56.dp)
+    }
+}
+
+/** Drawn when a song has no cover, and the color of the screen as well. */
+private val WITHOUT_COVER = CoverSeed.ofColor(0xFF5A2EA6.toInt())
+
+/** The whole screen takes the color of the cover, as in Prosona. */
+@Composable
+internal fun MusicScreen(music: Music, bars: Bars, outlook: Outlook, light: Light, actions: DeckActions) {
+    val seed = music.song?.seed ?: WITHOUT_COVER
+    val colors = remember(seed, light) { musicColors(seed, dark = light != Light.DAY) }
+    DrivingScreen(Color(colors.flood)) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().weight(1f).padding(start = 48.dp, top = 44.dp, end = 34.dp)) {
+                Picture(music.song, colors, light)
+                Playing(music, colors, Modifier.weight(1f).padding(start = 48.dp, end = 20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (bars.brightness != null) {
+                        LevelBar(R.string.brightness, R.drawable.ic_brightness, bars.brightness, colors, bars.changeBrightness)
+                    }
+                    LevelBar(R.string.volume, R.drawable.ic_volume, bars.volume, colors, bars.changeVolume)
+                }
+            }
+            Buttons(music, colors, outlook, light, actions)
+        }
+    }
+}
+
+private val PICTURE_HEIGHT = 424.dp
+
+/** The cover, or else a drawn one with the first letter of the song. */
+@Composable
+private fun Picture(song: Song?, colors: MusicColors, light: Light) {
+    val cover = song?.cover
+    if (cover != null) {
+        val ratio = cover.width.toFloat() / cover.height
+        // Most are square. A wide one, like that of a video, is cut at its sides.
+        val width = minOf(PICTURE_HEIGHT * ratio, 380.dp)
+        val shade = if (light == Light.NIGHT) 0.45f else 0f
+        Image(
+            cover, contentDescription = null,
+            Modifier.width(width).height(minOf(width / ratio, PICTURE_HEIGHT)).drawWithContent {
+                drawContent()
+                // A white cover would be the brightest thing in the car.
+                drawRect(Color.Black, alpha = shade)
+            },
+            contentScale = ContentScale.Crop,
+        )
+        return
+    }
+    val letter = song?.title?.let(::coverLetter)
+    val ink = Color(if (light == Light.DAY) colors.onPlay else colors.bar)
+    val measurer = rememberTextMeasurer()
+    val result = remember(letter, measurer) {
+        letter?.let { measurer.measure(it, textStyle(420.sp, FontWeight.ExtraBold, lineHeight = 1.em)) }
+    }
+    Box(
+        Modifier.width(300.dp).height(PICTURE_HEIGHT).background(Color(colors.play)).clipToBounds().drawBehind {
+            // Cut off at the bottom, like the letters of the places.
+            if (result != null) drawText(result, ink, Offset(20.dp.toPx(), size.height + 32.dp.toPx() - result.firstBaseline))
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (letter == null) Icon(R.drawable.ic_music, ink, 180.dp)
+    }
+}
+
+private val TITLE_SIZES = listOf(104, 92, 80, 68, 60, 52, 44)
+
+@Composable
+private fun Playing(music: Music, colors: MusicColors, modifier: Modifier) {
+    val title = titleOf(music)
+    val ink = Color(colors.onFlood)
+    val soft = Color(colors.soft)
+    Column(modifier.height(PICTURE_HEIGHT), verticalArrangement = Arrangement.Bottom) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
+            val room = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
+            val (size) = rememberFitting(title, TITLE_SIZES, 1.06.em, room)
+            Label(title, ink, size.sp, weight = FontWeight.ExtraBold, maxLines = 3, lineHeight = 1.06.em)
+        }
+        val line = lineOf(music) ?: if (music.hasAccess) null else stringResource(R.string.music_name_hint)
+        if (line != null) Label(line, soft, 40.sp, Modifier.padding(top = 10.dp), FontWeight.Bold, maxLines = 1)
+        val duration = music.song?.durationMs
+        val progress = music.progress
+        if (duration != null && progress != null) {
+            val now by produceState(SystemClock.elapsedRealtime(), progress, music.playing) {
+                value = SystemClock.elapsedRealtime()
+                while (music.playing) {
+                    delay(1000)
+                    value = SystemClock.elapsedRealtime()
+                }
+            }
+            val position = progress.at(now).coerceIn(0, duration)
+            Box(
+                Modifier.padding(top = 22.dp, bottom = 10.dp).widthIn(max = 520.dp).fillMaxWidth().height(14.dp).drawBehind {
+                    drawRect(Color(colors.track))
+                    drawRect(Color(colors.bar), size = Size(size.width * position / duration, size.height))
+                },
+            )
+            Label("${timeText(position)} / ${timeText(duration)}", soft, 32.sp, weight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Written like the clock: 1.12, or 1.02.45 for the long ones. */
+internal fun timeText(ms: Long): String {
+    val seconds = ms / 1000
+    val rest = "${seconds / 60 % 60}.${"${seconds % 60}".padStart(2, '0')}"
+    return if (seconds < 3600) rest else "${seconds / 3600}.${rest.padStart(5, '0')}"
+}
+
+/** The whole bar is the thumb: the press itself sets the level, and the finger may then move. */
+@Composable
+private fun LevelBar(name: Int, icon: Int, level: Float, colors: MusicColors, onChange: (Float) -> Unit) {
+    val text = stringResource(name)
+    val change by rememberUpdatedState(onChange)
+    Column(
+        // Wider than what is drawn, so that it is hit without aiming.
+        Modifier.width(120.dp).height(PICTURE_HEIGHT)
+            .semantics {
+                contentDescription = text
+                progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f)
+                setProgress {
+                    change(it)
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                val bar = BAR_HEIGHT.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    change((1 - down.position.y / bar).coerceIn(0f, 1f))
+                    drag(down.id) {
+                        it.consume()
+                        change((1 - it.position.y / bar).coerceIn(0f, 1f))
+                    }
+                }
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(
+            Modifier.width(92.dp).height(BAR_HEIGHT).clip(RoundedCornerShape(20.dp)).drawBehind {
+                drawRect(Color(colors.track))
+                val filled = size.height * level
+                drawRect(Color(colors.bar), Offset(0f, size.height - filled), Size(size.width, filled))
+            },
+        )
+        Icon(icon, Color(colors.onFlood), 52.dp, Modifier.padding(top = 18.dp))
+    }
+}
+
+private val BAR_HEIGHT = 352.dp
+
+@Composable
+private fun Buttons(music: Music, colors: MusicColors, outlook: Outlook, light: Light, actions: DeckActions) {
+    val palette = palette(light)
+    val ink = Color(colors.onFlood)
+    val side = Color(colors.side)
+    Row(Modifier.fillMaxWidth().height(GROUND_HEIGHT)) {
+        // No message comes while the deck is in front, so this is where the driver sees that something is wrong.
+        if (outlook.warning) {
+            Big(stringResource(outlook.title), R.drawable.ic_warning, palette.onWarning, palette.warning, 240f, onClick = actions.home)
+        } else {
+            Big(stringResource(R.string.go_home), R.drawable.ic_horizon, palette.onGo, palette.go, 240f, onClick = actions.home)
+        }
+        Big(stringResource(R.string.previous_song), R.drawable.ic_previous, ink, side, 260f, onClick = actions.previousSong)
+        Big(toggleText(music), toggleIcon(music), Color(colors.onPlay), Color(colors.play), 520f, 104.dp, actions.toggleMusic)
+        Big(stringResource(R.string.next_song), R.drawable.ic_next, ink, side, 260f, onClick = actions.nextSong)
+    }
+}
+
+@Composable
+private fun RowScope.Big(
+    text: String, icon: Int, ink: Color, ground: Color, width: Float, size: Dp = 84.dp, onClick: () -> Unit,
+) {
+    Column(
+        Modifier.weight(width).fillMaxHeight().background(ground).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, ink, size)
+        Label(text, ink, 40.sp, weight = FontWeight.ExtraBold, lineHeight = 1.15.em, align = TextAlign.Center)
+    }
+}
