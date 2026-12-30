@@ -44,6 +44,14 @@ Needs JDK 17 or later and an Android SDK in `ANDROID_HOME`.
 This is what CI runs: unit tests, lint, both builds, and a check that no APK has the `INTERNET` permission, Google
 Play services or Firebase.
 
+After that, CI installs `deck-debug.apk` and the newest Organic Maps on two emulators, Android 10 without and Android 15 with
+Google services, plays the bundled drive, and checks that Organic Maps follows it. With an emulator running and Organic Maps
+downloaded from its [releases](https://github.com/organicmaps/organicmaps/releases) (`*-web-release.apk`):
+
+```bash
+./scripts/emulator-check.py deck/build/outputs/apk/debug/deck-debug.apk organicmaps.apk emulator
+```
+
 Debug builds are signed with the committed `keystore/debug.keystore`, which is what lets them install over each
 other. It protects nothing and must never sign a release. Release builds come out unsigned, and release keys stay
 out of git.
