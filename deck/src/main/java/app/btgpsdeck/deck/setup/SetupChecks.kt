@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
@@ -55,6 +56,16 @@ fun settingsPage(item: SetupItem, context: Context): Intent? = when (item) {
         Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null),
     )
 }
+
+/**
+ * Android locks these two for an app that was installed from a file, until the user allows "restricted settings". Whether it
+ * did so here cannot be read. The menu for it is on [appInfoPage], but only after the locked switch was tapped once.
+ */
+internal val mayLockSongs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+internal val mayLockMapButtons = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
+fun appInfoPage(context: Context) =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
 /** The tablet's browser opens it, as this app has no internet. */
 fun webPage(address: String) = Intent(Intent.ACTION_VIEW, Uri.parse(address))

@@ -1,5 +1,6 @@
 package app.btgpsdeck.deck
 
+import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.Application
@@ -12,6 +13,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
@@ -19,6 +21,7 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,6 +29,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,6 +77,7 @@ class MainActivityTest {
     fun setUp() {
         TestProviders.reset()
         shadowOf(adapter).setEnabled(true)
+        shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
     }
 
     private fun pair(address: String, name: String): BluetoothDevice = adapter.getRemoteDevice(address).also {
@@ -477,23 +482,31 @@ class MainActivityTest {
     @Test
     fun `driver gets the whole screen, and the setup keeps Android's bars`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
-        val hidden = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
         ActivityScenario.launch(MainActivity::class.java).use {
-            fun bars(): Int {
+            fun barsHidden(): Boolean {
                 compose.waitForIdle()
-                var flags = 0
-                @Suppress("DEPRECATION") // The tablet has Android 10, where these flags are what counts.
-                it.onActivity { activity -> flags = activity.window.decorView.systemUiVisibility }
-                return flags and hidden
+                var hidden = false
+                it.onActivity { activity -> hidden = areBarsHidden(activity.window.decorView) }
+                return hidden
             }
-            assertEquals(hidden, bars())
+            assertTrue(barsHidden())
             sign(R.string.everything).performClick()
-            assertEquals(hidden, bars())
+            assertTrue(barsHidden())
             compose.onNodeWithText("ayar eksik", substring = true).performClick()
-            assertEquals(0, bars())
+            assertFalse(barsHidden())
             button(R.string.done).performClick()
-            assertEquals(hidden, bars())
+            assertTrue(barsHidden())
         }
+    }
+
+    @Suppress("DEPRECATION") // On Android 10, where the T8 is, the old flags are what counts.
+    private fun areBarsHidden(view: View): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return !view.rootWindowInsets.isVisible(WindowInsets.Type.statusBars()) &&
+                !view.rootWindowInsets.isVisible(WindowInsets.Type.navigationBars())
+        }
+        val flags = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        return view.systemUiVisibility and flags == flags
     }
 
     private fun pressedKeys() = shadowOf(app.getSystemService(AudioManager::class.java)).dispatchedMediaKeyEvents
@@ -621,6 +634,55 @@ class MainActivityTest {
             text(app.getString(R.string.item_done, app.getString(R.string.setup_buttons))).performScrollTo()
             text(app.getString(R.string.setup_buttons_button)).assertDoesNotExist()
         }
+    }
+
+    private fun hints() = compose.onAllNodesWithText(app.getString(R.string.setup_restricted_help)).fetchSemanticsNodes().size
+
+    @Test
+    fun `way past Android's restricted settings is explained only where this Android has them`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SETUP)).use {
+            compose.waitForIdle()
+            // From Android 13 on for the names of songs, and from Android 15 on for the buttons over the map too.
+            val expected = when {
+                Build.VERSION.SDK_INT >= 35 -> 2
+                Build.VERSION.SDK_INT >= 33 -> 1
+                else -> 0
+            }
+            assertEquals(expected, hints())
+            if (expected == 0) return
+            compose.onAllNodesWithText(app.getString(R.string.setup_restricted_button)).onFirst()
+                .performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
+            val page = shadowOf(app).nextStartedActivity
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, page.action)
+            assertEquals("package:${app.packageName}", page.dataString)
+
+            it.moveToState(Lifecycle.State.CREATED)
+            shadowOf(app.getSystemService(NotificationManager::class.java))
+                .setNotificationListenerAccessGranted(MusicAccess.component(app), true)
+            ShadowSettings.setCanDrawOverlays(true)
+            it.moveToState(Lifecycle.State.RESUMED)
+            compose.waitForIdle()
+            assertEquals("nothing left to unlock", 0, hints())
+        }
+    }
+
+    @Test
+    @Config(sdk = [31, 33, 35])
+    fun `without the permission that Android 12 introduced it asks, and no service starts`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        shadowOf(app).denyPermissions(BLUETOOTH_CONNECT)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            text(app.getString(R.string.bluetooth_permission)).assertIsDisplayed()
+            button(R.string.allow)
+            assertNull(shadowOf(app).nextStartedService)
+
+            it.moveToState(Lifecycle.State.CREATED)
+            shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
+            it.moveToState(Lifecycle.State.RESUMED)
+            isAtHome()
+        }
+        assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
     }
 
     @Test

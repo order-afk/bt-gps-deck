@@ -30,3 +30,47 @@ jobs:
             phone/build/outputs/apk/debug/phone-debug.apk
             deck/build/outputs/apk/debug/deck-debug.apk
           if-no-files-found: error
+
+  # The very APK that gets installed plays its drive, and Organic Maps from its own site has to follow it.
+  emulator:
+    needs: qa-gate
+    name: Organic Maps on API ${{ matrix.api }} (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 29
+            target: default # Without Google services, like the MatePad T8.
+          - api: 35
+            target: google_apis
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: debug-apks
+          path: apks
+      # The newest one, as that is what people install. The APK on GitHub is the one that organicmaps.app offers.
+      - run: gh release download --repo organicmaps/organicmaps --pattern '*-web-release.apk' --output organicmaps.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: 10.1in WXGA (Tablet)
+          cores: 4
+          ram-size: 4096M
+          script: python3 scripts/emulator-check.py apks/deck/build/outputs/apk/debug/deck-debug.apk organicmaps.apk emulator
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: emulator-${{ matrix.api }}
+          path: emulator
