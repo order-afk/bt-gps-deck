@@ -74,6 +74,7 @@ class DeckLinkServiceTest {
                 .putExtra(BatteryManager.EXTRA_PLUGGED, if (plugged) BatteryManager.BATTERY_PLUGGED_AC else 0),
         )
         service = Robolectric.buildService(DeckLinkService::class.java, intent).create()
+        destroyed = false
         service.get().onStartCommand(intent, 0, 1)
         shadowOf(Looper.getMainLooper()).idle()
     }
