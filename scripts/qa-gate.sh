@@ -53,6 +53,20 @@ for app in phone deck radio; do
     check_apk "$app/build/outputs/apk/debug/$app-debug.apk" "$app-debug" "$app"
 done
 
+# Signing as for a release, with a key that is thrown away. So a broken script is noticed here and not on the day of a release.
+echo "Signing"
+export KEYSTORE_PASSWORD="only-for-this-check"
+keytool -genkeypair -keystore "$work/throwaway.jks" -storepass:env KEYSTORE_PASSWORD -alias throwaway -keyalg RSA \
+    -dname "CN=Throwaway" 2> /dev/null
+ANDROID_HOME="$sdk" ./scripts/sign-release.sh "$work/throwaway.jks" throwaway "$work/signed" > "$work/signing" \
+    || fail "a release that cannot be signed"
+if KEYSTORE_PASSWORD=android ANDROID_HOME="$sdk" \
+    ./scripts/sign-release.sh keystore/debug.keystore androiddebugkey "$work/debug-signed" > /dev/null 2> "$work/refused"; then
+    fail "a release with the debug key"
+elif ! grep -q "This is the debug key" "$work/refused"; then
+    fail "not told why the debug key was refused: $(cat "$work/refused")"
+fi
+
 if ((failed)); then
     echo "QA gate FAILED"
     exit 1

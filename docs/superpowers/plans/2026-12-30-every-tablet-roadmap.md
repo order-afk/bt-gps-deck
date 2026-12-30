@@ -163,6 +163,18 @@ The radio is therefore a third app, `:radio`, which the deck plays like any othe
 - README in Turkish and English with pictures from the tablet.
 - A signed release on GitHub. Emir creates the key and keeps it; it never enters the repository or a chat. F-Droid can follow.
 
+**Prepared on 2026-12-30, not released.** The release waits for the car test of Phase 5.
+
+- The icons are drawn from the look of the deck: [design](../specs/2026-12-30-horizon-design.md), "As built: the icons".
+- The pictures are not from the tablet but from the app's code and an emulator, as Emir decided. How to make them again:
+  [`docs/pictures/README.md`](../../pictures/README.md).
+- `.github/workflows/release.yml` is started by hand on `main`. It signs all three apps with one key, and at most prepares a draft. Publishing,
+  and with it the tag, is left to a person. The key is in an environment that only `main` may use, as any branch could read a
+  secret of the repository. The signing itself is checked by the gate with a key that is thrown away. The workflow has not run yet:
+  GitHub only offers it once it is on `main`, and the key does not exist.
+- The numbers of the version are in `gradle.properties`, once for all three apps. They are still 1 and 0.1.
+- A release does not install over a debug build. Section 12 of the checklist walks through the change.
+
 ### Phase 10: review and a second tablet
 
 - A session that wrote none of it reviews both apps, at most 2 rounds.
