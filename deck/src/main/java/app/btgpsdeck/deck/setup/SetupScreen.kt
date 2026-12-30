@@ -92,6 +92,7 @@ internal fun SetupScreen(
     } else {
         Label(stringResource(R.string.setup_songs_help))
         BigButton(stringResource(R.string.setup_songs_button)) { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        if (mayLockSongs) RestrictedSettings(open)
     }
     if (maySetBrightness) {
         Label(stringResource(R.string.item_done, stringResource(R.string.setup_brightness)))
@@ -108,6 +109,7 @@ internal fun SetupScreen(
     } else {
         Label(stringResource(R.string.setup_buttons_help))
         BigButton(stringResource(R.string.setup_buttons_button)) { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, thisApp)) }
+        if (mayLockMapButtons) RestrictedSettings(open)
     }
 
     Label(stringResource(R.string.setup_home), size = 24.sp)
@@ -121,4 +123,12 @@ internal fun SetupScreen(
     }
     if (degrees != null) Label(stringResource(R.string.tablet_temperature, degrees))
     BigButton(stringResource(R.string.share_log), onClick = shareLog)
+}
+
+/** The way past the lock of Android 13 and later. Below the button that leads to the switch, as that comes first. */
+@Composable
+private fun RestrictedSettings(open: (Intent) -> Unit) {
+    val context = LocalContext.current
+    Label(stringResource(R.string.setup_restricted_help))
+    BigButton(stringResource(R.string.setup_restricted_button)) { open(appInfoPage(context)) }
 }

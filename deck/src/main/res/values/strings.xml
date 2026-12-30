@@ -147,6 +147,10 @@
     <string name="setup_buttons_help">Harita açıkken sağ altta iki düğme durur: ana ekrana dön ve müziği duraklat. Bunun için BT GPS Tablet\'e diğer uygulamaların üzerinde görünme izni ver. Bağlantı kapanınca düğmeler de gider.</string>
     <string name="setup_buttons_button">Düğmelere izin ver</string>
 
+    <!-- Google's Turkish name for "Allow restricted settings" ends in "izin verme", which reads like its opposite. -->
+    <string name="setup_restricted_help">Anahtar kilitliyse: ona bir kez dokun ve uyarıyı kapat. Sonra uygulama bilgisini aç, sağ üstteki üç noktadan \"Kısıtlanmış ayarlara izin verme\" satırını seç. Adı ters gibi dursa da kilidi bu açar. Ardından anahtarı yeniden dene. Üç nokta hiç çıkmıyorsa önce tabletin Android\'ini güncelle.</string>
+    <string name="setup_restricted_button">Uygulama bilgisini aç</string>
+
     <string name="setup_home">Ana ekran (istersen)</string>
     <string name="setup_home_help">BT GPS Tablet\'i ana ekran seçersen tablet uyanınca bu ekran gelir. Eski ana ekrana da aynı düğmeden dönersin.</string>
     <string name="setup_home_button">Ana ekranı seç</string>
