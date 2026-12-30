@@ -50,6 +50,7 @@ Read CLAUDE.md, the design and the plan. Do Phase 0 only, then open a pull reque
 Likely to bite in the car. The owning phase has the test.
 
 1. The charger drops for a few seconds while the engine cranks: the countdown must cancel itself. (Phase 3)
+   `ParkPolicyTest`: power that comes back while the engine starts cancels it.
 2. GPS is switched off or its permission removed on the phone while Bluetooth stays up: the deck says so and
    does not just freeze. (Phase 1)
 3. Bluetooth is switched off and on again on either device: the bridge recovers without a restart. (Phase 1)
@@ -251,16 +252,16 @@ class HeatPolicy { fun onTemperature(tenthsCelsius: Int): Boolean } // true: sho
 ```
 
 **Acceptance:**
-- [ ] Power gone at 0: `remainingMs(29999)` is 1 and `remainingMs(30000)` is 0. Power back at 5000 gives null.
-- [ ] After `onCancel`, no new countdown starts until power has returned and gone again.
-- [ ] Heat: 449 false, 450 true, 430 still true, 429 false.
-- [ ] At 0 the bridge stops, the wake lock is released and the screen may sleep. When power returns with the deck on
+- [x] Power gone at 0: `remainingMs(29999)` is 1 and `remainingMs(30000)` is 0. Power back at 5000 gives null.
+- [x] After `onCancel`, no new countdown starts until power has returned and gone again.
+- [x] Heat: 449 false, 450 true, 430 still true, 429 false.
+- [x] At 0 the bridge stops, the wake lock is released and the screen may sleep. When power returns with the deck on
       screen, the bridge starts again by itself.
-- [ ] While Organic Maps is in front, lost signal, heat and the countdown reach the driver as a notification
+- [x] While Organic Maps is in front, lost signal, heat and the countdown reach the driver as a notification
       with sound. Signal loss is announced once per loss.
-- [ ] Speed: 20.0 m/s shows 72, a missing speed shows `--`, a lost signal shows no number.
-- [ ] The deck can be chosen as the home app and works the same when it is not.
-- [ ] Screenshots at 1280x800 landscape, day and night, font scale 1.0 and 1.3, nothing cut off or overlapping.
+- [x] Speed: 20.0 m/s shows 72, a missing speed shows `--`, a lost signal shows no number.
+- [x] The deck can be chosen as the home app and works the same when it is not.
+- [x] Screenshots at 1280x800 landscape, day and night, font scale 1.0 and 1.3, nothing cut off or overlapping.
       Add them to the pull request.
 
 **Out of scope:** media controls, widgets, extra gauges.

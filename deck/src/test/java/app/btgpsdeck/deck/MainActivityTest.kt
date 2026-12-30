@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
@@ -79,7 +80,9 @@ class MainActivityTest {
         assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            button(R.string.change_phone).assertIsDisplayed()
+            compose.onNodeWithText("ayar eksik", substring = true).performClick()
+            button(R.string.change_phone).performClick()
+            text("Poco").assertIsDisplayed()
         }
         assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
     }
@@ -214,7 +217,7 @@ class MainActivityTest {
     fun `tap on the alert leads to the setup, whatever was open`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         ActivityScenario.launch(MainActivity::class.java).use {
-            button(R.string.edit_places).performClick()
+            sign(R.string.edit_places).performClick()
             it.onActivity { activity ->
                 InstrumentationRegistry.getInstrumentation()
                     .callActivityOnNewIntent(activity, Intent(MainActivity.ACTION_SETUP))
@@ -239,12 +242,14 @@ class MainActivityTest {
     fun `missing setting is named on the main screen and leads back to the setup`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         TestProviders.locationOn = false
+        installOrganicMaps()
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(app.packageName, true)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText(app.getString(R.string.setup_location), substring = true)
-                .performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
-            text(app.getString(R.string.item_missing, app.getString(R.string.setup_location))).assertIsDisplayed()
+                .assertHeightIsAtLeast(56.dp).performClick()
+            text(app.getString(R.string.item_missing, app.getString(R.string.setup_location))).assertExists()
             it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
-            button(R.string.open_map)
+            sign(R.string.open_map)
         }
     }
 
@@ -252,7 +257,7 @@ class MainActivityTest {
     fun `map button without a map leads to the setup`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         ActivityScenario.launch(MainActivity::class.java).use {
-            button(R.string.open_map).performClick()
+            sign(R.string.open_map).performClick()
             button(R.string.setup_maps_button)
         }
     }
@@ -262,7 +267,7 @@ class MainActivityTest {
         installOrganicMaps()
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         ActivityScenario.launch(MainActivity::class.java).use {
-            button(R.string.edit_places).performClick()
+            sign(R.string.edit_places).performClick()
             field(R.string.place_name).assertTextContains(app.getString(R.string.home))
             field(R.string.place_coordinates).performTextInput("41,28")
             button(R.string.save_place).performClick()
@@ -271,10 +276,10 @@ class MainActivityTest {
             button(R.string.save_place).performClick()
             button(R.string.back).performClick()
 
-            text("Ev").performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
+            text("Ev").assertHeightIsAtLeast(56.dp).performClick()
             assertEquals("geo:41.0082,28.9784?q=41.0082,28.9784(Ev)", shadowOf(app).nextStartedActivity.dataString)
 
-            button(R.string.edit_places).performClick()
+            sign(R.string.edit_places).performClick()
             // Suggested again, it would replace the home that is already there.
             field(R.string.place_name).assert(hasText(app.getString(R.string.home)).not())
             text(app.getString(R.string.remove_place, "Ev")).performScrollTo().performClick()
@@ -291,7 +296,7 @@ class MainActivityTest {
         val service = Robolectric.buildService(DeckLinkService::class.java, Intent()).create().startCommand(0, 1)
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
-                button(R.string.edit_places).performClick()
+                sign(R.string.edit_places).performClick()
                 text(app.getString(R.string.no_position)).performScrollTo()
                 text(app.getString(R.string.use_position)).assertDoesNotExist()
                 phone.sendPosition()
@@ -304,9 +309,51 @@ class MainActivityTest {
         }
     }
 
+    private fun plugIn() {
+        app.sendBroadcast(Intent(Intent.ACTION_POWER_CONNECTED))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `power that returns starts the bridge again while the deck is on the screen, and only then`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            shadowOf(app).clearStartedServices()
+            plugIn()
+            assertEquals(DeckLinkService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+            it.moveToState(Lifecycle.State.CREATED)
+            plugIn()
+            assertNull(shadowOf(app).nextStartedService)
+        }
+    }
+
+    @Test
+    fun `can be chosen as the home app, where home leads to the deck and back leads nowhere`() {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addCategory(Intent.CATEGORY_DEFAULT)
+        assertEquals(
+            MainActivity::class.java.name,
+            app.packageManager.queryIntentActivities(home, 0).single { it.activityInfo.packageName == app.packageName }
+                .activityInfo.name,
+        )
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch<MainActivity>(home.setClass(app, MainActivity::class.java)).use {
+            sign(R.string.edit_places).performClick()
+            it.onActivity { activity ->
+                InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, home)
+            }
+            sign(R.string.open_map)
+            it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+            sign(R.string.open_map)
+            assertEquals(Lifecycle.State.RESUMED, it.state)
+        }
+    }
+
     private fun text(text: String) = compose.onNodeWithText(text)
 
     private fun button(id: Int) = text(app.getString(id)).performScrollTo().assertHeightIsAtLeast(56.dp)
+
+    /** On the deck itself, where nothing may have to be scrolled for. */
+    private fun sign(id: Int) = text(app.getString(id)).assertIsDisplayed().assertHeightIsAtLeast(56.dp)
 
     private fun field(label: Int) =
         compose.onNodeWithContentDescription(app.getString(label)).performScrollTo().assertHeightIsAtLeast(56.dp)

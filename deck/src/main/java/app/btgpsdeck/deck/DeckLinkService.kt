@@ -4,7 +4,6 @@ import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -18,9 +17,9 @@ import android.os.BatteryManager
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import app.btgpsdeck.core.HeatPolicy
+import app.btgpsdeck.core.ParkPolicy
 import app.btgpsdeck.deck.link.Bridge
-import app.btgpsdeck.deck.link.DRIVE_END_DELAY_MS
-import app.btgpsdeck.deck.link.DriveEnd
 import app.btgpsdeck.deck.link.PhoneChoice
 import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.location.MockGpsSink
@@ -35,28 +34,34 @@ import kotlinx.coroutines.launch
 
 private const val NOTIFICATION_ID = 1
 private const val CHANNEL_ID = "bridge"
-private const val ALERT_ID = 2
-private const val ALERT_CHANNEL_ID = "alerts"
 
 /** Longer than any drive. The service releases its wake lock itself; this is for the day when that has a bug. */
 private const val WAKE_LOCK_LIMIT_MS = 12 * 60 * 60 * 1000L
 
+/** The deck shows the countdown at once. The sound waits, as the power also drops for a moment when the engine starts. */
+private const val PARK_ALERT_AFTER_MS = 5000L
+
+/** A tablet on battery with its screen off is not guiding anybody. */
+private const val SCREEN_OFF_LIMIT_MS = 30_000L
+
 /** Keeps the bridge running while the map is in front, and ends it when the drive is over. */
 class DeckLinkService : Service() {
     private val scope = MainScope()
-    private val driveEnd = DriveEnd()
+    private val heat = HeatPolicy()
     private val events = Events()
     private lateinit var wakeLock: PowerManager.WakeLock
     private lateinit var sink: MockGpsSink
+    private lateinit var alerts: Alerts
 
     private var source: PositionSource? = null
     private var bridge: Bridge? = null
     private var bridgeJob: Job? = null
-    private var endJob: Job? = null
+    private var park = ParkPolicy()
+    private var parkJob: Job? = null
+    private var screenOffJob: Job? = null
     private var lastStartId = 0
     private var plugged = false
     private var screenOn = true
-    private var mockLocationWorked = false
 
     /** Without this, a loss would show only with the next position. Android calls it on a thread of its own. */
     private val onMockLocationChoice = AppOpsManager.OnOpChangedListener { _, _ ->
@@ -74,8 +79,8 @@ class DeckLinkService : Service() {
         screenOn = power.isInteractive
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         plugged = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        alerts = Alerts(this)
         registerReceiver(events, events.filter)
-        createAlertChannel()
         getSystemService(AppOpsManager::class.java)
             .startWatchingMode(AppOpsManager.OPSTR_MOCK_LOCATION, packageName, onMockLocationChoice)
     }
@@ -88,7 +93,12 @@ class DeckLinkService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent != null) driveEnd.onOpened() else log("restarted by the system")
+        if (intent == null) {
+            log("restarted by the system")
+            // The power may have gone while nobody was watching. Without this, a parked car would never count down.
+            park.onPower(true, SystemClock.elapsedRealtime())
+        }
+        if (intent?.action == ACTION_KEEP_ON) keepOn()
         checkDriveEnd()
         val mockLocation = sink.open()
         if (wanted.id != source?.id) startBridge(wanted)
@@ -105,10 +115,11 @@ class DeckLinkService : Service() {
         unregisterReceiver(events)
         getSystemService(AppOpsManager::class.java).stopWatchingMode(onMockLocationChoice)
         scope.cancel()
-        getSystemService(NotificationManager::class.java).cancel(ALERT_ID)
+        alerts.close()
         sink.close()
         if (wakeLock.isHeld) wakeLock.release()
         mutableState.value = DeckState()
+        mutableTablet.value = TabletState()
         super.onDestroy()
     }
 
@@ -117,13 +128,14 @@ class DeckLinkService : Service() {
     private fun startBridge(wanted: PositionSource) {
         bridgeJob?.cancel()
         source = wanted
+        alerts.onNewPhone()
         val bridge = Bridge(wanted.name, wanted.transport, sink, SystemClock::elapsedRealtimeNanos, ::log)
         this.bridge = bridge
         bridgeJob = scope.launch {
             launch {
                 bridge.state.collect {
                     mutableState.value = it
-                    alertIfLost(it.sink)
+                    alerts.onBridge(it)
                 }
             }
             bridge.run()
@@ -132,19 +144,72 @@ class DeckLinkService : Service() {
 
     private fun isBluetoothOn() = getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
+    private fun keepOn() {
+        if (parkJob != null) log("the driver goes on without power")
+        park.onCancel()
+    }
+
+    /** Looks at power and screen again. Everything that keeps running on a parked car's battery ends in here. */
     private fun checkDriveEnd() {
-        if (!driveEnd.seemsOver(plugged, screenOn)) {
-            endJob?.cancel()
-            endJob = null
-        } else if (endJob == null) {
-            endJob = scope.launch {
-                delay(DRIVE_END_DELAY_MS)
-                log("the drive is over: no power")
-                endJob = null
-                // Not if the deck was opened in this very moment: onStartCommand is then about to run again.
-                stopSelfResult(lastStartId)
+        park.onPower(plugged, SystemClock.elapsedRealtime())
+        val counting = park.remainingMs(SystemClock.elapsedRealtime()) != null
+        if (!counting) stopCountdown() else if (parkJob == null) parkJob = scope.launch { countDown() }
+
+        if (plugged || screenOn || counting) {
+            screenOffJob?.cancel()
+            screenOffJob = null
+        } else if (screenOffJob == null) {
+            screenOffJob = scope.launch {
+                delay(SCREEN_OFF_LIMIT_MS)
+                screenOffJob = null
+                end("no power and the screen is off")
             }
         }
+        mutableTablet.value = mutableTablet.value.copy(plugged = plugged)
+    }
+
+    private suspend fun countDown() {
+        log("no power: counting down")
+        var alerted = false
+        while (true) {
+            val leftMs = park.remainingMs(SystemClock.elapsedRealtime()) ?: return
+            if (leftMs == 0L) break
+            if (!alerted && leftMs <= ParkPolicy.COUNTDOWN_MS - PARK_ALERT_AFTER_MS) {
+                alerted = true
+                alerts.onParking(leftMs)
+            }
+            mutableTablet.value = mutableTablet.value.copy(parkSeconds = ((leftMs + 999) / 1000).toInt())
+            delay((leftMs - 1) % 1000 + 1) // Until the number of whole seconds changes.
+        }
+        parkJob = null
+        mutableTablet.value = mutableTablet.value.copy(parkSeconds = null)
+        alerts.onParked()
+        // If a start is waiting, this service goes on. The driver then uses it on battery, on purpose.
+        park = ParkPolicy()
+        end("parked: no power")
+    }
+
+    private fun stopCountdown() {
+        parkJob?.cancel()
+        parkJob = null
+        alerts.onParkingCancelled()
+        mutableTablet.value = mutableTablet.value.copy(parkSeconds = null)
+    }
+
+    private fun end(reason: String) {
+        log("the drive is over: $reason")
+        // Not if the deck was opened in this very moment: onStartCommand is then about to run again.
+        stopSelfResult(lastStartId)
+    }
+
+    private fun onTemperature(tenths: Int) {
+        val hot = heat.onTemperature(tenths)
+        val old = mutableTablet.value
+        if (hot != old.hot) {
+            log(if (hot) "battery is hot" else "battery has cooled down")
+            alerts.onHeat(hot)
+        }
+        mutableTablet.value = old.copy(temperatureTenths = tenths, hot = hot)
     }
 
     private inner class Events : BroadcastReceiver() {
@@ -153,6 +218,7 @@ class DeckLinkService : Service() {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
 
@@ -162,6 +228,12 @@ class DeckLinkService : Service() {
                 Intent.ACTION_POWER_DISCONNECTED -> plugged = false
                 Intent.ACTION_SCREEN_ON -> screenOn = true
                 Intent.ACTION_SCREEN_OFF -> screenOn = false
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val unknown = Int.MIN_VALUE
+                    val tenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, unknown)
+                    if (tenths != unknown) onTemperature(tenths)
+                    return
+                }
                 BluetoothAdapter.ACTION_STATE_CHANGED -> {
                     // It counts as off from the first moment of turning off to the last one of turning on.
                     val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
@@ -173,40 +245,6 @@ class DeckLinkService : Service() {
             checkDriveEnd()
         }
     }
-
-    /**
-     * During a drive the map is in front, so a message in the deck alone would not be seen. A choice that was never
-     * made is no alert: then the driver is still in the setup.
-     */
-    private fun alertIfLost(mockLocation: SinkResult?) {
-        val notifications = getSystemService(NotificationManager::class.java)
-        if (mockLocation == SinkResult.OK) {
-            mockLocationWorked = true
-            notifications.cancel(ALERT_ID)
-        } else if (mockLocation == SinkResult.NOT_ALLOWED && mockLocationWorked) {
-            mockLocationWorked = false
-            val text = getString(R.string.alert_mock_lost_text)
-            val alert = Notification.Builder(this, ALERT_CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_notify_error)
-                .setContentTitle(getString(R.string.alert_mock_lost))
-                .setContentText(text)
-                .setStyle(Notification.BigTextStyle().bigText(text))
-                .setContentIntent(openDeck(MainActivity.ACTION_SETUP))
-                .build()
-            notifications.notify(ALERT_ID, alert)
-        }
-    }
-
-    /** High importance: with a sound, and on top of the map. */
-    private fun createAlertChannel() = getSystemService(NotificationManager::class.java).createNotificationChannel(
-        NotificationChannel(
-            ALERT_CHANNEL_ID, getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH,
-        ),
-    )
-
-    private fun openDeck(action: String? = null): PendingIntent = PendingIntent.getActivity(
-        this, 0, Intent(this, MainActivity::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE,
-    )
 
     private fun notification(): Notification {
         val channel = NotificationChannel(
@@ -225,6 +263,11 @@ class DeckLinkService : Service() {
         private val mutableState = MutableStateFlow(DeckState())
         val state: StateFlow<DeckState> = mutableState.asStateFlow()
 
+        private val mutableTablet = MutableStateFlow(TabletState())
+        val tablet: StateFlow<TabletState> = mutableTablet.asStateFlow()
+
+        private const val ACTION_KEEP_ON = "app.btgpsdeck.deck.KEEP_ON"
+
         /** The chosen phone. The debug build's replay puts a recorded drive here. */
         internal var findSource: (Context) -> PositionSource? = { PhoneChoice(it).load() }
 
@@ -232,5 +275,13 @@ class DeckLinkService : Service() {
         fun start(context: Context) {
             context.startForegroundService(Intent(context, DeckLinkService::class.java))
         }
+
+        /** Ends the parking countdown. If the bridge has ended in the meantime, this starts it again. */
+        fun keepOn(context: Context) {
+            context.startForegroundService(keepOnIntent(context))
+        }
+
+        internal fun keepOnIntent(context: Context) =
+            Intent(context, DeckLinkService::class.java).setAction(ACTION_KEEP_ON)
     }
 }

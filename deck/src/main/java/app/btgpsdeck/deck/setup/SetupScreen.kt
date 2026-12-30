@@ -7,11 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
-import app.btgpsdeck.deck.BigButton
-import app.btgpsdeck.deck.Label
 import app.btgpsdeck.deck.R
 import app.btgpsdeck.deck.SetupItem
-import app.btgpsdeck.deck.WARNING
+import app.btgpsdeck.deck.ui.BigButton
+import app.btgpsdeck.deck.ui.Label
+import app.btgpsdeck.deck.ui.LocalDeckColors
 
 /** The texts for one item: what it is called, what is wrong when it is missing, and the button for that. */
 private class Help(val name: Int, val text: Int, val button: Int)
@@ -43,6 +43,7 @@ internal fun SetupScreen(
     turkishVoice: Boolean?,
     open: (Intent) -> Unit,
     choosePhone: () -> Unit,
+    shareLog: () -> Unit,
     done: (() -> Unit)?,
 ) {
     val context = LocalContext.current
@@ -56,7 +57,7 @@ internal fun SetupScreen(
             Label(stringResource(if (isDone == null) R.string.item_checking else R.string.item_done, name))
             continue
         }
-        Label(stringResource(R.string.item_missing, name), WARNING)
+        Label(stringResource(R.string.item_missing, name), LocalDeckColors.current.alert)
         Label(stringResource(help.text))
         BigButton(stringResource(help.button)) { settingsPage(item, context)?.let(open) ?: choosePhone() }
         if (item == SetupItem.TURKISH_VOICE) {
@@ -71,4 +72,11 @@ internal fun SetupScreen(
     // The search finds the setting wherever EMUI keeps it. Its own page cannot be opened from another app.
     BigButton(stringResource(R.string.setup_app_launch_button)) { open(Intent(Settings.ACTION_SETTINGS)) }
     Label(stringResource(R.string.setup_map_voice))
+
+    Label(stringResource(R.string.setup_home), size = 24.sp)
+    Label(stringResource(R.string.setup_home_help))
+    BigButton(stringResource(R.string.setup_home_button)) { open(Intent(Settings.ACTION_HOME_SETTINGS)) }
+
+    if (SetupItem.PHONE_CHOSEN !in missing) BigButton(stringResource(R.string.change_phone), onClick = choosePhone)
+    BigButton(stringResource(R.string.share_log), onClick = shareLog)
 }
