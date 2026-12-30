@@ -68,6 +68,7 @@
     <string name="previous_song">Geri</string>
     <string name="music_starting">Başlatılıyor…</string>
     <string name="music_nothing">Çalan bir uygulama bulunamadı. Buradan bir müzik uygulaması aç.</string>
+    <string name="music_not_started">%s kendiliğinden başlamadı. Buradan bir şarkı seç.</string>
     <string name="music_name_hint">Şarkı adı için: Tümü &gt; Kurulum</string>
     <string name="volume">Ses</string>
     <string name="brightness">Parlaklık</string>
@@ -125,6 +126,12 @@
     <string name="setup_map_voice">Organic Maps ayarlarında \"Sesli Yönlendirme\" açık, \"Ses Dili\" Türkçe olsun.</string>
 
     <string name="setup_music">Müzik (istersen)</string>
+    <string name="player">Müzik uygulaması</string>
+    <string name="player_help">Otomatikte düğmeler en son çalan uygulamaya gider. Bir uygulama seçersen yalnız onu yönetir, kapalıysa başlatmayı dener. Müzik düğmelerine cevap veren her uygulama olur, radyo da.</string>
+    <string name="player_automatic">Otomatik (en son çalan)</string>
+    <string name="player_show_all">Diğer uygulamaları da göster</string>
+    <string name="player_now">Müzik uygulaması: %s</string>
+    <string name="player_choose">Müzik uygulamasını seç</string>
     <string name="setup_songs">Şarkı adı ve kapağı</string>
     <string name="setup_songs_help">Müzik düğmeleri izinsiz çalışır. Şarkının adını ve kapağını da görmek istersen BT GPS Tablet\'e bildirim erişimi ver. Android şarkı adını yalnız bu izinle gösteriyor; uygulama bildirimlerini okumaz.</string>
     <string name="setup_songs_button">Bildirim erişimini aç</string>

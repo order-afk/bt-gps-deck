@@ -37,7 +37,7 @@ fun nameOf(item: SetupItem, context: Context): String = context.getString(help(i
 /**
  * Every setting as done or missing. [turkishVoice] is null until the speech engine has answered. [phone] is the name of
  * the chosen one, and [degrees] the temperature of the battery while the bridge runs. [mayNameSongs] and
- * [maySetBrightness] are optional, and so never missing. [done] is null while there is nothing to go back to.
+ * [maySetBrightness] are optional, and so never missing. [player] is the chosen music app, if there is one. [done] is null while there is nothing to go back to.
  */
 @Composable
 internal fun SetupScreen(
@@ -47,8 +47,10 @@ internal fun SetupScreen(
     degrees: Int?,
     mayNameSongs: Boolean,
     maySetBrightness: Boolean,
+    player: String?,
     open: (Intent) -> Unit,
     choosePhone: () -> Unit,
+    choosePlayer: () -> Unit,
     shareLog: () -> Unit,
     done: (() -> Unit)?,
 ) {
@@ -80,6 +82,8 @@ internal fun SetupScreen(
     Label(stringResource(R.string.setup_map_voice))
 
     Label(stringResource(R.string.setup_music), size = 24.sp)
+    Label(stringResource(R.string.player_now, player ?: stringResource(R.string.player_automatic)))
+    BigButton(stringResource(R.string.player_choose), onClick = choosePlayer)
     if (mayNameSongs) {
         Label(stringResource(R.string.item_done, stringResource(R.string.setup_songs)))
     } else {

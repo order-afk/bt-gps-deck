@@ -533,6 +533,38 @@ class MainActivityTest {
     }
 
     @Test
+    fun `music app can be chosen in the setup, and opens when it does not start by itself`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        installOrganicMaps()
+        val main = ComponentName("org.fossify.musicplayer", "Main")
+        shadowOf(app.packageManager).addActivityIfNotPresent(main).nonLocalizedLabel = "Fossify Müzik"
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(main.packageName).applicationInfo!!.nonLocalizedLabel = "Fossify Müzik"
+        val launcher = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        shadowOf(app.packageManager).addIntentFilterForActivity(main, launcher)
+        val keys = ComponentName(main.packageName, "Keys")
+        shadowOf(app.packageManager).addReceiverIfNotPresent(keys)
+        shadowOf(app.packageManager).addIntentFilterForReceiver(keys, IntentFilter(Intent.ACTION_MEDIA_BUTTON))
+
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SETUP)).use {
+            text(app.getString(R.string.player_now, app.getString(R.string.player_automatic))).performScrollTo()
+            button(R.string.player_choose).performClick()
+            compose.waitUntil(5000) { compose.onAllNodesWithText("Fossify Müzik").fetchSemanticsNodes().isNotEmpty() }
+            text("Harita uygulaması").assertDoesNotExist()
+            button(R.string.player_show_all).performClick()
+            text("Harita uygulaması").performScrollTo()
+            text("Fossify Müzik").performScrollTo().performClick()
+            text(app.getString(R.string.player_now, "Fossify Müzik")).performScrollTo()
+            button(R.string.done).performClick()
+
+            text("Fossify Müzik").assertIsDisplayed()
+            compose.onNodeWithContentDescription(app.getString(R.string.play)).performClick()
+            letPass(seconds = 9)
+            assertEquals(main.packageName, shadowOf(app).nextStartedActivity.`package`)
+            assertEquals(app.getString(R.string.music_not_started, "Fossify Müzik"), ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    @Test
     fun `names of songs and the brightness are offered in the setup, and are never missing`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         val ops = shadowOf(app.getSystemService(AppOpsManager::class.java))
