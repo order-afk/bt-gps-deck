@@ -3,6 +3,7 @@ package app.btgpsdeck.deck.places
 import android.content.Context
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import androidx.core.content.edit
+import app.btgpsdeck.deck.PLACE_COLORS
 import app.btgpsdeck.deck.Place
 import app.btgpsdeck.deck.PlaceStore
 import kotlinx.coroutines.channels.awaitClose
@@ -26,8 +27,14 @@ class SavedPlaces(context: Context) : PlaceStore {
 
     override suspend fun save(place: Place) {
         val old = load()
-        val known = old.any { it.name == place.name }
-        store(if (known) old.map { if (it.name == place.name) place else it } else old + place)
+        val known = old.find { it.name == place.name }
+        if (known != null) {
+            store(old.map { if (it == known) place.copy(color = known.color) else it })
+        } else {
+            // The least used one, and of several the first.
+            val color = (0 until PLACE_COLORS).minBy { color -> old.count { it.color == color } }
+            store(old + place.copy(color = color))
+        }
     }
 
     override suspend fun remove(name: String) = store(load().filterNot { it.name == name })
@@ -36,13 +43,16 @@ class SavedPlaces(context: Context) : PlaceStore {
         val saved = JSONArray(preferences.getString(KEY, null) ?: return emptyList())
         return List(saved.length()) { index ->
             val place = saved.getJSONObject(index)
-            Place(place.getString("name"), place.getDouble("latitude"), place.getDouble("longitude"))
+            // Places saved by the first versions have no color.
+            val color = place.optInt("color", index) % PLACE_COLORS
+            Place(place.getString("name"), place.getDouble("latitude"), place.getDouble("longitude"), color)
         }
     }
 
     private fun store(places: List<Place>) {
         val saved = places.map {
             JSONObject().put("name", it.name).put("latitude", it.latitude).put("longitude", it.longitude)
+                .put("color", it.color)
         }
         preferences.edit { putString(KEY, JSONArray(saved).toString()) }
     }

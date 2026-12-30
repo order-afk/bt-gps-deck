@@ -14,7 +14,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.edit
 import app.btgpsdeck.core.Fix
-import app.btgpsdeck.core.isNight
+import app.btgpsdeck.core.Light
+import app.btgpsdeck.core.sunAt
 import app.btgpsdeck.deck.R
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -109,6 +110,7 @@ private class LastArea(context: Context) {
     fun isNight(): Boolean? {
         if (!preferences.contains("latitude")) return null
         val latitude = preferences.getInt("latitude", 0).toDouble()
-        return isNight(latitude, preferences.getInt("longitude", 0).toDouble(), System.currentTimeMillis())
+        val longitude = preferences.getInt("longitude", 0).toDouble()
+        return sunAt(latitude, longitude, System.currentTimeMillis()).light == Light.NIGHT
     }
 }
