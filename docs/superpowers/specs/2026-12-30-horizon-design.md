@@ -325,6 +325,17 @@ Phase 7 of the [roadmap](../plans/2026-12-30-every-tablet-roadmap.md). All of it
   640 dp wide, in the middle of the bottom edge, so on every size our buttons can lie over their right end, on the T8 too. No
   place at the bottom avoids that, and the map cannot tell the deck that a sheet is open.
 
+## As built: the icons
+
+![The three icons in two shapes, at 48 and 24, and in the colors of the wallpaper](../../pictures/icons.svg)
+
+Phase 9 of the [roadmap](../plans/2026-12-30-every-tablet-roadmap.md). All of it is **[call]**.
+
+- All three have the mountains and the flat colors of the deck, and one large thing that tells them apart: `:deck` the sun over the
+  road by day, `:phone` a pin on the yellow of "Harita", `:radio` the evening sun that sends waves. Color and shape both differ, for those who
+  see colors differently and for small sizes.
+- They are vectors for adaptive icons, with a layer of one color for the themed icons of Android 13.
+
 ## Left to the builder
 
 How the landscape is drawn, how the state maps to a sky, file structure, and the exact shapes and colors within the rules

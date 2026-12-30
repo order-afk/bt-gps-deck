@@ -17,6 +17,7 @@
     <!-- Cleartext: many stations stream over plain http and nothing else. Only allowed in this app: see the README. -->
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true"

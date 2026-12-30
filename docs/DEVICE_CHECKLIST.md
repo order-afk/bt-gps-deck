@@ -16,6 +16,9 @@ Use the `debug-apks` download of the latest CI run.
 - [ ] `phone-debug.apk` on the Poco X7 Pro and `deck-debug.apk` on the MatePad T8, both over the old ones, without
       uninstalling. The chosen phone, the places and the mock location choice are still there. `radio-debug.apk` comes later, in section 5.
 
+- [ ] Each app has its own icon: a pin on yellow on the phone, a road under the sun and purple arcs on the tablet. They can be told apart at a
+      glance, also in "Tümü" > "Uygulamalar", and nothing important is cut off at the edge.
+
 ## 2. Phone (at home)
 
 - [ ] Pair the phone and the tablet in the Bluetooth settings.
@@ -256,3 +259,19 @@ Not for the MatePad T8. Only when somebody tries another tablet: emulators have 
 - [ ] On a screen of another size: a picture of the home screen, the music and "Tümü". Nothing is cut off or overlaps.
 - [ ] "Harita", with the plain map and while it guides: the two buttons cover none of the buttons of Organic Maps. That they lie
       over the right end of its menu while it is open is known.
+
+## 12. The first signed release
+
+Only after the test in the car (sections 6 to 10) has passed. How the key is made is in the pull request of Phase 9.
+
+**A release does not install over a debug build**, as it is signed with another key. The debug apps have to be removed first, and that
+also removes their permissions and settings.
+
+- [ ] Write down the places with their coordinates and the stations of the radio. They are gone after the next step.
+- [ ] Remove BT GPS Telefon from the phone, and BT GPS Tablet and BT GPS Radyo from the tablet. If the deck was the home app, choose Huawei's
+      first.
+- [ ] Install all three from `signed-apks`. Never mix them with debug builds: the deck would not know its radio.
+- [ ] Do sections 2 and 3 again: permissions, autostart, battery, the phone, the mock location app.
+- [ ] It says "Canlı", and Organic Maps shows the position.
+- [ ] With notification access off, a tap on a station of the own radio starts it. So the two know each other by the new key.
+- [ ] Both copies of the key can be read and are not on the same device.

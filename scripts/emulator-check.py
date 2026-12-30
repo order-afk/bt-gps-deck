@@ -5,6 +5,8 @@
 
 The debug build replays its drive through Istanbul. What counts is what Organic Maps itself says on the page of "My Position",
 as Android can have a position that never gets there. The emulator's own GPS is in California, so it cannot pass for ours.
+
+At the end it takes `map.png`, the map with the two buttons of the deck, which is also in the README.
 """
 import csv
 import math
@@ -101,11 +103,17 @@ def position_in_maps():
     return (float(numbers[0]), float(numbers[1])) if len(numbers) == 2 else None
 
 
-def check(deck_apk, maps_apk):
+def picture(file):
+    file.write_bytes(adb("exec-out", "screencap", "-p"))
+
+
+def check(deck_apk, maps_apk, folder):
     api = int(shell("getprop ro.build.version.sdk"))
     google = "com.google.android.gms" in shell("pm list packages com.google.android.gms")
     # As large as on the MatePad T8.
     shell("wm density 240; settings put secure immersive_mode_confirmations confirmed")
+    # Early afternoon in Istanbul, so that the picture is by day whenever this runs.
+    shell("settings put global auto_time 0; su 0 date $(date -u +%m%d)1120")
     install(deck_apk)
     install(maps_apk)
     version = re.search(r"versionName=(\S+)", shell(f"dumpsys package {MAPS}"))
@@ -145,15 +153,26 @@ def check(deck_apk, maps_apk):
 
     wait_for("Organic Maps follows the drive", FOLLOW_S, follows)
 
+    # Only now, as the buttons are over the map and could be hit above. The deck looks for the permission when it is left.
+    shell(f"appops set {DECK} SYSTEM_ALERT_WINDOW allow; am start -n {DECK}/.MainActivity")
+    tap(wait_for("the deck has its map button again", 60, lambda: find(text="^Map$")))
+    wait_for("the two buttons are over the map", 30, lambda: "Buttons over the map" in shell("dumpsys window windows"))
+    # Closes the page of the position, and then the map follows the car again.
+    if find(resource_id="tv__place_latlon"):
+        shell("input keyevent BACK")
+    tap(wait_for("the map is free again", 60, lambda: find(resource_id="my_position")))
+    time.sleep(8)
+    picture(folder / "map.png")
+
 
 def main():
     deck_apk, maps_apk, folder = sys.argv[1:]
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     try:
-        check(deck_apk, maps_apk)
+        check(deck_apk, maps_apk, folder)
     finally:
-        (folder / "screen.png").write_bytes(adb("exec-out", "screencap", "-p"))
+        picture(folder / "screen.png")
         (folder / "screen.xml").write_bytes(adb("exec-out", "cat", "/sdcard/ui.xml"))
         (folder / "location.txt").write_bytes(adb("shell", "dumpsys location"))
         (folder / "logcat.txt").write_bytes(adb("logcat", "-d"))
