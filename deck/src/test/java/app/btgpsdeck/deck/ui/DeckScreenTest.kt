@@ -6,12 +6,20 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -22,6 +30,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import app.btgpsdeck.core.Fix
 import app.btgpsdeck.core.GpsState
@@ -107,6 +116,17 @@ private val APPS = listOf("Ayarlar", "Dosyalar", "Müzik", "Organic Maps", "Ses 
         InstalledApp(name, ComponentName("app$index", "Main"), icon.asImageBitmap())
     }
 
+/** On a ground about as bright as the map, with the buttons of Organic Maps that are next to them on the T8. */
+private fun overMap(name: String, hasPosition: Boolean, playing: Boolean) = Scene(name) {
+    val light = it.sun.light
+    DrivingScreen(if (light == Light.NIGHT) Color(0xFF1F2A30) else Color(0xFFE4E9E3)) {
+        for ((x, y) in listOf(12 to 12, 12 to 156, 12 to 236, 411 to 12)) {
+            Box(Modifier.align(Alignment.BottomEnd).offset((-x).dp, (-y).dp).size(72.dp).background(Color.White, CircleShape))
+        }
+        Box(Modifier.align(Alignment.BottomEnd).offset((-105).dp, (-24).dp)) { MapButtons(light, hasPosition, playing, {}, {}) }
+    }
+}
+
 private val SCENES = listOf(
     deck("live"),
     deck("fast", LIVE.copy(lastFix = FIX.copy(speedMps = 36.2f)), places = listOf(HOME, HOME.copy(name = "Okul", color = 1))),
@@ -136,6 +156,8 @@ private val SCENES = listOf(
     everything("everything-late", LIVE.copy(signal = SignalState.WARNING), MANY.take(3), SOME_MISSING),
     everything("everything-lost", LOST.copy(sink = SinkResult.NOT_ALLOWED), emptyList(), setOf(SetupItem.MOCK_LOCATION_APP)),
     everything("everything-many", SEARCHING, MANY, emptySet(), mayScroll = true),
+    overMap("over-map", hasPosition = true, playing = true),
+    overMap("over-map-lost", hasPosition = false, playing = false),
     Scene("apps", mayScroll = true) { AppsScreen(APPS, outlook(LIVE, false), it.sun.light, {}, {}) },
 )
 

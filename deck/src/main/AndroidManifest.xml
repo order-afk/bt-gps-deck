@@ -23,6 +23,9 @@
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Optional, for the two buttons over the map. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- From Android 11 on, other apps are invisible unless they are named here. -->
     <queries>
         <package android:name="app.organicmaps" />

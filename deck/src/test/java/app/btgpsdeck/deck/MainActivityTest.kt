@@ -43,6 +43,7 @@ import app.btgpsdeck.deck.link.SendingPhone
 import app.btgpsdeck.deck.location.TestProviders
 import app.btgpsdeck.deck.music.MusicAccess
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -54,6 +55,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowTextToSpeech
 import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.TimeUnit
@@ -394,6 +396,23 @@ class MainActivityTest {
     }
 
     @Test
+    fun `button over the map leads to the home screen, whatever was open`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            assertTrue(DeckLinkService.deckVisible.value)
+            sign(R.string.everything).performClick()
+            it.moveToState(Lifecycle.State.CREATED)
+            assertFalse("the buttons are for now", DeckLinkService.deckVisible.value)
+            it.moveToState(Lifecycle.State.RESUMED)
+            it.onActivity { activity ->
+                val home = Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_HOME)
+                InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, home)
+            }
+            isAtHome()
+        }
+    }
+
+    @Test
     fun `page with everything leads to the settings of the tablet, the apps, and home`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         installOrganicMaps()
@@ -588,6 +607,23 @@ class MainActivityTest {
     }
 
     @Test
+    fun `buttons over the map are offered in the setup, and are never missing`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SETUP)).use {
+            button(R.string.setup_buttons_button).performClick()
+            val page = shadowOf(app).nextStartedActivity
+            assertEquals(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, page.action)
+            assertEquals("package:${app.packageName}", page.dataString)
+
+            it.moveToState(Lifecycle.State.CREATED)
+            ShadowSettings.setCanDrawOverlays(true)
+            it.moveToState(Lifecycle.State.RESUMED)
+            text(app.getString(R.string.item_done, app.getString(R.string.setup_buttons))).performScrollTo()
+            text(app.getString(R.string.setup_buttons_button)).assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun `log and setup tell what is known about the tablet`() {
         PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
         app.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_TEMPERATURE, 314))
@@ -596,7 +632,7 @@ class MainActivityTest {
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SETUP)).use {
             shadowOf(Looper.getMainLooper()).idle()
             text(app.getString(R.string.tablet_temperature, 31)).performScrollTo()
-            assertTrue(app.eventLog().read(), Regex("tablet: \\d+x\\d+, \\d+ dpi, font 1.0, low memory: true") in app.eventLog().read())
+            assertTrue(app.eventLog().read(), Regex("tablet: \\d+x\\d+, \\d+ dpi, font 1.0, low memory: true, over other apps: false") in app.eventLog().read())
         }
         service.destroy()
     }

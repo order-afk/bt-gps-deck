@@ -146,7 +146,8 @@ class MainActivity : ComponentActivity() {
         val display = resources.displayMetrics
         val lowMemory = getSystemService(ActivityManager::class.java).isLowRamDevice
         val font = resources.configuration.fontScale
-        log("tablet: ${display.widthPixels}x${display.heightPixels}, ${display.densityDpi} dpi, font $font, low memory: $lowMemory")
+        val screen = "${display.widthPixels}x${display.heightPixels}, ${display.densityDpi} dpi, font $font"
+        log("tablet: $screen, low memory: $lowMemory, over other apps: ${Settings.canDrawOverlays(this)}")
     }
 
     /** The driver gets the whole screen. Android's bars come back for a moment with a swipe from the edge. */
@@ -161,6 +162,7 @@ class MainActivity : ComponentActivity() {
     /** Also runs when the user comes back from pairing or from the developer options. */
     override fun onStart() {
         super.onStart()
+        DeckLinkService.deckVisible.value = true
         connectOrAsk()
         registerReceiver(onPower, IntentFilter(Intent.ACTION_POWER_CONNECTED))
         remote.start()
@@ -172,14 +174,16 @@ class MainActivity : ComponentActivity() {
         startingMusic?.cancel()
         remote.stop()
         levels.stop()
+        DeckLinkService.deckVisible.value = false
         super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openSetupIfAsked(intent)
-        // The home button, while the deck is the home app.
-        if (intent.hasCategory(Intent.CATEGORY_HOME) && mayUseBluetooth() && isPhoneChosen()) screen = Screen.STATUS
+        // The home button of Android, while the deck is the home app, or the one over the map.
+        val home = intent.hasCategory(Intent.CATEGORY_HOME) || intent.action == ACTION_HOME
+        if (home && mayUseBluetooth() && isPhoneChosen()) screen = Screen.STATUS
     }
 
     /** Without an answer the driver has to open a player first, unless they went on to something else meanwhile. */
@@ -340,6 +344,7 @@ class MainActivity : ComponentActivity() {
                     degrees = tablet.temperatureTenths?.let { Math.floorDiv(it, 10) },
                     mayNameSongs = remember(visit, look) { MusicAccess.isGranted(this) },
                     maySetBrightness = levels.brightness != null,
+                    mayCoverMap = remember(visit, look) { Settings.canDrawOverlays(this) },
                     player = remote.chosen?.let(::nameOfApp),
                     open = { open(it) },
                     choosePhone = { screen = Screen.CHOOSE_PHONE },
@@ -404,5 +409,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Opens the setup, whatever was on the screen before. */
         internal const val ACTION_SETUP = "app.btgpsdeck.deck.SETUP"
+
+        /** Opens the home screen, whatever was on the screen before. */
+        internal const val ACTION_HOME = "app.btgpsdeck.deck.HOME"
     }
 }
