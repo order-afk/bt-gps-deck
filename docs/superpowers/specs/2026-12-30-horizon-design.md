@@ -1,7 +1,7 @@
 # Horizon: a new look and a car home screen for the deck
 
-Date: 2026-12-30. **Status: waiting for Emir's approval.** He picked the direction "Ufuk" (Horizon) in chat. Items marked
-**[call]** were decided while writing this down and can still be changed.
+Date: 2026-12-30. **Status: approved by Emir on 2026-12-30**, with all three extras: music, the buttons over the map, and
+"Tümü". Items marked **[call]** were decided while writing this down and can still be changed.
 
 Drawings: https://claude.ai/artifact/9gQg6Xn5hm98jBS4LNLPCe (private to Emir). The approved ones are also below.
 
