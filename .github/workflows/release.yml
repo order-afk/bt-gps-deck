@@ -1,11 +1,15 @@
 name: Release
 
-# Only by hand, and only from main. It signs, and at most prepares a draft: a person publishes. README.md, "Make a release".
+# One button for a person, only on main: checks, signs and publishes. README.md, "Make a release".
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: "Sürüm / Version (boş = sıradaki / empty = the next one)"
+        type: string
+        default: ""
       draft:
-        description: Also put the signed apps into a draft release, which nobody else can see
+        description: "Yalnız taslak, henüz yayımlama / Only a draft, do not publish yet"
         type: boolean
         default: false
 
@@ -19,6 +23,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Only from main
         if: github.ref != 'refs/heads/main'
@@ -35,6 +41,14 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '*/src/test/resources/robolectric.properties') }}
+      - name: Version
+        id: version
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          tags="$(git ls-remote --tags origin)"
+          version="$(./scripts/release-version.sh "$WANTED" <<< "$tags")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: ./scripts/qa-gate.sh
       - uses: actions/upload-artifact@v6
         with:
@@ -65,15 +79,17 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" ]]; then
-            echo "::error::RELEASE_KEYSTORE_BASE64 or RELEASE_KEYSTORE_PASSWORD is missing in the environment \"release\"."
+            echo "::error::RELEASE_KEYSTORE_BASE64 or RELEASE_KEYSTORE_PASSWORD is missing in the environment \"release\". Run scripts/setup-release-key.sh once."
             exit 1
           fi
           keystore="$RUNNER_TEMP/release.jks"
           trap 'rm -f "$keystore"' EXIT
           (umask 077 && printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keystore")
           unset KEYSTORE_BASE64
+          ./scripts/release-version.sh "$VERSION" < /dev/null
           ./scripts/sign-release.sh "$keystore" bt-gps-deck signed
       - uses: actions/upload-artifact@v6
         with:
@@ -81,9 +97,8 @@ jobs:
           path: signed
           if-no-files-found: error
 
-  draft:
-    if: inputs.draft
-    needs: sign
+  publish:
+    needs: [build, sign]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -94,16 +109,16 @@ jobs:
         with:
           name: signed-apks
           path: signed
-      # A draft has no tag. GitHub makes it when somebody presses "Publish release".
-      - name: Prepare the draft
+      # The tag comes with the release, for a draft when somebody presses "Publish release".
+      - name: Publish, or prepare the draft
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.version }}
+          DRAFT: ${{ inputs.draft }}
         run: |
-          raw_version="$(sed -n 's/^app\.versionName=//p' gradle.properties)"
-          : "${raw_version:?app.versionName is missing in gradle.properties}"
-          version="v$raw_version"
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" > /dev/null 2>&1; then
-            echo "::error::$version is out already. Raise both numbers in gradle.properties."
-            exit 1
+          # A draft of an earlier try. One that is out has a tag, and release-version.sh has refused that version.
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)" == true ]]; then
+            gh release delete "$TAG" --yes
           fi
-          gh release create "$version" signed/* --draft --target "$GITHUB_SHA" --title "$version" --generate-notes
+          gh release create "$TAG" signed/* --draft="$DRAFT" --target "$GITHUB_SHA" --title "$TAG" \
+            --notes-file docs/release-notes.md --generate-notes

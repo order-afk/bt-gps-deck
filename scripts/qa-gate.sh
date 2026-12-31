@@ -67,6 +67,16 @@ elif ! grep -q "This is the debug key" "$work/refused"; then
     fail "not told why the debug key was refused: $(cat "$work/refused")"
 fi
 
+# The version of a release goes up, whatever the tags are.
+cp gradle.properties "$work/gradle.properties"
+version() { printf '%s\n' "${@:2}" | ./scripts/release-version.sh "$1" 2> /dev/null || echo refused; }
+[[ "$(version "")" == 0.1 ]] || fail "a first version"
+[[ "$(version "" "a refs/tags/v0.9" "b refs/tags/v0.10" "c refs/tags/v0.10^{}" "d refs/tags/other")" == 0.11 ]] || fail "the next version"
+[[ "$(version 1.2.3 "a refs/tags/v1.2")" == 1.2.3 ]] || fail "a version of its own"
+grep -qx "app.versionCode=10203" gradle.properties || fail "a code from the version"
+[[ "$(version 0.2 "a refs/tags/v0.2")$(version 'x;y')$(version 1.100)$(version 0.0)" == refusedrefusedrefusedrefused ]] || fail "no to a wrong version"
+cp "$work/gradle.properties" gradle.properties
+
 if ((failed)); then
     echo "QA gate FAILED"
     exit 1
