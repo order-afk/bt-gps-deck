@@ -138,10 +138,11 @@ other. It protects nothing and must never sign a release.
 
 Not before the test in the car has passed.
 
-1. Raise `app.versionCode` and `app.versionName` in `gradle.properties`, and merge that to `main`.
-2. On GitHub: Actions > Release > Run workflow, on `main`. It runs the whole gate, signs all three apps with the one release key, and
-   offers them as `signed-apks`. With "draft release" ticked it also puts them into a draft that only people with write access see.
-3. Install them and try them. Then open the draft and press "Publish release". Only this makes the tag.
+On GitHub: Actions > Release > Run workflow > **Run workflow**. It takes the next version by itself (0.1, 0.2, ...), runs the whole gate,
+signs all three apps with the one release key, and publishes them with the tag. Two fields are optional: a version of your own, and "draft",
+which publishes nothing until somebody opens the draft and presses "Publish release".
+
+Once before the first release, the owner runs `scripts/setup-release-key.sh` on their own computer. It makes the key and stores it on GitHub.
 
 The key is not in the repository. It has the alias `bt-gps-deck` and is stored, with its password, in the secrets `RELEASE_KEYSTORE_BASE64` and
 `RELEASE_KEYSTORE_PASSWORD` of the environment `release`, which only `main` may use. The steps that build never see it. **If the key
