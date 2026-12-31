@@ -208,6 +208,9 @@ there is access and the player says that it allows it.
   map and while guiding. After a restart of the tablet they came with the first tap on "Harita".
 - They are over every app, not only over the map, as the design says "while the deck is not in front". They are gone while the
   screen is off.
+- **Gone while the screen is upright.** Seen on the T8 on 2026-12-30: upright, they cover the arrival time and the distance of
+  Organic Maps, and icons of the launcher. The deck is for landscape only. They are back when the tablet is turned back, and the
+  bridge goes on meanwhile. Tested on the JVM only.
 - **The sign on the home button means: the map gets no position now [call].** So it is also there at the beginning of a drive,
   until the first position comes, and when the fault is the tablet's own. A position that is only late (3 to 8 s) shows no
   sign, as the map still goes by it.

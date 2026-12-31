@@ -183,6 +183,7 @@ On the road:
       goes back.
 - [ ] The map moves and zooms as smoothly as before. If not, compare once with the permission taken away.
 - [ ] Unplug and let the countdown run out: the buttons are gone from the map.
+- [ ] Hold the tablet upright over the map: the two buttons are gone. Turn it back: they are there again, and the position goes on.
 - [ ] Still allowed after a restart of the tablet (yes, 2026-12-30) and on the next day. If not, send the line `tablet:` of the log. Android may
       list its own silent message that the app is shown over others. That is normal.
 
