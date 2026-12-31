@@ -31,6 +31,7 @@ import app.btgpsdeck.deck.music.Reach
 import app.btgpsdeck.deck.music.Song
 import app.btgpsdeck.deck.music.Station
 import org.junit.Assert.assertEquals
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,8 +43,10 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Draws the pictures of the README from the real screens, into `deck/build/readme`. `scripts/readme-pictures.sh` runs this and
- * takes them over. Every place, song, artist, station and cover in here is invented, and has to stay so.
+ * Draws the pictures of the README from the real screens into the directory named by `BT_GPS_DECK_IMAGES`.
+ * Skipped during normal unit tests and `qa-gate.sh`; `scripts/readme-pictures.sh` sets the variable and runs it.
+ * All locations and speeds come from the synthetic `src/debug/assets/drive.csv` route; every place, song, artist,
+ * station and cover is invented and must stay so.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -75,13 +78,26 @@ class ReadmePicturesTest {
     private class Words(val places: List<String>, val song: String, val artist: String, val stations: List<String>)
 
     private fun draw(language: String, words: Words) {
+        val outDir = System.getenv("BT_GPS_DECK_IMAGES")?.takeIf { it.isNotBlank() }?.let(::File)
+        Assume.assumeTrue("Set BT_GPS_DECK_IMAGES to generate README screenshots", outDir != null)
+        outDir!!.mkdirs()
+
+        val fixes = loadDriveFixes(File("src/debug/assets/drive.csv"))
+        val dayFix = requireNotNull(fixes[86000L]) { "Missing 86000 ms row in drive.csv" }
+        val nightFix = requireNotNull(fixes[13000L]) { "Missing 13000 ms row in drive.csv" }
+        val placeCoords = listOf(3000L, 61000L, 88000L).map { ms ->
+            requireNotNull(fixes[ms]) { "Missing $ms ms row in drive.csv" }
+        }
+
         RuntimeEnvironment.setQualifiers("+$language")
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
         val day = Now("14.20", Sun(50.0, -20.0))
         val night = Now("21.05", Sun(-40.0, 170.0))
         val nothing = DeckActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
-        val places = words.places.mapIndexed { index, name -> Place(name, 0.0, 0.0, index) }
+        val places = words.places.mapIndexed { index, name ->
+            Place(name, placeCoords[index].latitude, placeCoords[index].longitude, index)
+        }
         val music = Music(
             playing = true, hasAccess = true, canSeek = true,
             song = Song(words.song, words.artist, COVER, CoverSeed.ofColor(COVER_GROUND), durationMs = 214_000),
@@ -91,7 +107,8 @@ class ReadmePicturesTest {
             words.stations.first(), Reach.STATIONS, playing = true, title = words.stations.first(), isOwn = true,
             stations = words.stations.map { Station(it, it) }, station = words.stations.first(),
         )
-        val live = outlook(live(speedMps = 20f), silent = false)
+        val dayLive = outlook(live(dayFix), silent = false)
+        val nightLive = outlook(live(nightFix), silent = false)
         val cool = TabletState(plugged = true, temperatureTenths = 314)
 
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -103,26 +120,51 @@ class ReadmePicturesTest {
             fun save(name: String, content: @Composable () -> Unit) {
                 compose.runOnUiThread { screen = content }
                 compose.waitForIdle()
-                compose.runOnUiThread { save(activity, "$name-$language") }
+                compose.runOnUiThread { save(activity, outDir, "$name-$language") }
             }
-            save("home-day") { DeckScreen(live, cool, day, places, music, 0, nothing) }
-            save("home-night") { DeckScreen(outlook(live(speedMps = 13.4f), silent = false), cool, night, places, music, 0, nothing) }
-            save("music") { MusicScreen(music, Bars(0.6f, 0.8f, {}, {}), live, Light.DAY, nothing) }
-            save("radio") { RadioScreen(radio, live, Light.DAY, nothing) }
-            save("everything") { EverythingScreen(live, Light.DAY, places, emptySet(), hasRadio = false, nothing) }
+            save("home-day") { DeckScreen(dayLive, cool, day, places, music, 0, nothing) }
+            save("home-night") { DeckScreen(nightLive, cool, night, places, music, 0, nothing) }
+            save("music-day") { MusicScreen(music, Bars(0.6f, 0.8f, {}, {}), dayLive, Light.DAY, nothing) }
+            save("music-night") { MusicScreen(music, Bars(0.6f, 0.8f, {}, {}), nightLive, Light.NIGHT, nothing) }
+            save("radio-day") { RadioScreen(radio, dayLive, Light.DAY, nothing) }
+            save("radio-night") { RadioScreen(radio, nightLive, Light.NIGHT, nothing) }
+            save("everything-day") { EverythingScreen(dayLive, Light.DAY, places.take(2), emptySet(), hasRadio = true, nothing) }
+            save("everything-night") { EverythingScreen(nightLive, Light.NIGHT, places.take(2), emptySet(), hasRadio = true, nothing) }
         }
     }
 
-    private fun live(speedMps: Float) =
-        DeckState(SignalState.LIVE, GpsState.FIXED, Fix(0.0, 0.0, 0.0, speedMps, 90f, 4f, 0), "Phone", SinkResult.OK)
+    private fun loadDriveFixes(csv: File): Map<Long, Fix> {
+        require(csv.isFile) { "Synthetic drive file not found: ${csv.path}" }
+        return buildMap {
+            for (raw in csv.readLines()) {
+                val line = raw.trim()
+                if (line.isEmpty() || line.startsWith("#")) continue
+                val fields = line.split(',').map(String::trim)
+                if (fields.size != 7) continue
+                put(
+                    fields[0].toLong(),
+                    Fix(
+                        latitude = fields[1].toDouble(),
+                        longitude = fields[2].toDouble(),
+                        altitudeM = fields[3].toDoubleOrNull(),
+                        speedMps = fields[4].toFloatOrNull(),
+                        bearingDeg = fields[5].toFloatOrNull(),
+                        accuracyM = fields[6].toFloat(),
+                        ageMs = 0,
+                    ),
+                )
+            }
+        }
+    }
 
-    private fun save(activity: ComponentActivity, name: String) {
+    private fun live(fix: Fix) = DeckState(SignalState.LIVE, GpsState.FIXED, fix, "Phone", SinkResult.OK)
+
+    private fun save(activity: ComponentActivity, outDir: File, name: String) {
         val view = activity.window.decorView
         assertEquals("1280x800", "${view.width}x${view.height}")
         val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(picture))
-        val file = File("build/readme/$name.png").apply { parentFile!!.mkdirs() }
-        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(outDir, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
 

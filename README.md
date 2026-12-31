@@ -1,155 +1,155 @@
+**English** | [Türkçe](README.tr.md)
+
+<p>
+  <img src="docs/pictures/icon-deck.svg" width="72" height="72" alt="BT GPS Tablet icon">
+</p>
+
 # bt-gps-deck
 
-**English** · [Türkçe](README.tr.md)
+Turns a GPS-less, Wi-Fi-only Android tablet into an offline in-car navigation screen by forwarding your phone's GPS over Bluetooth to [Organic Maps](https://organicmaps.app).
 
-Turns an Android tablet without GPS into a car navigation screen. Your phone sends its position over Bluetooth, and the tablet
-hands it to [Organic Maps](https://organicmaps.app), a free map that works offline.
+**[Download latest release (APKs + SHA256SUMS)](https://github.com/order-afk/bt-gps-deck/releases/latest)**
 
-![The home screen by day: speed, clock, and large buttons for the map, two places and the music](docs/pictures/home-day-en.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/home-night-en.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/pictures/home-day-en.png">
+  <img alt="BT GPS Tablet Horizon home screen showing live status, speed, clock, map button, saved places, music controls, and All button" src="docs/pictures/home-day-en.png" width="840">
+</picture>
 
-Many cheap tablets have a good screen and no GPS chip, so a map on them cannot follow the car. The phone in your pocket has one.
-These apps bring the two together, and add a home screen with buttons large enough for the car.
+[![Latest release](https://img.shields.io/github/v/release/order-afk/bt-gps-deck)](https://github.com/order-afk/bt-gps-deck/releases/latest)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![CI](https://github.com/order-afk/bt-gps-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/order-afk/bt-gps-deck/actions/workflows/ci.yml)
+[![Android](https://img.shields.io/badge/Android-10%2B%20tablet%20%7C%2012%2B%20phone-3DDC84)](https://github.com/order-afk/bt-gps-deck/releases/latest)
 
-## What it does
+## Why
 
-- **The map follows the car.** Open the app on the tablet, and the phone starts to send by itself, from your pocket.
-- **It never pretends.** No position older than 8 seconds is shown. If the signal is lost, it says so, and says why.
-- **Music and places** are one tap away, and two buttons stay over the map.
-- **It ends by itself.** Half a minute after the car's power is gone, the connection closes, and nothing goes on using the battery.
-- **Private.** The two apps that know your position have no access to the internet. No account, no ads, no analytics, no
-  Google services.
+Many affordable Android tablets have a good screen but no GPS chip, so navigation apps cannot follow your car. Your phone already has a GPS receiver. **bt-gps-deck** connects the two directly over Bluetooth—with **no internet required for GPS or navigation**—and adds a large-button landscape home screen designed to be read at a glance in a car.
 
-| | |
-|---|---|
-| ![Home screen at night](docs/pictures/home-night-en.png) At night | ![Music screen with a cover, large buttons, and bars for volume and brightness](docs/pictures/music-en.png) Music |
-| ![Radio screen with six stations as large tiles](docs/pictures/radio-en.png) Radio, optional | ![All places, apps and settings as large tiles](docs/pictures/everything-en.png) "All" |
+| App | Role & requirements |
+| --- | --- |
+| <img src="docs/pictures/icon-phone.svg" width="32" height="32" alt=""> **BT GPS Phone** (`bt-gps-phone`) | Sends GPS from your phone over Bluetooth. Android 12+ (minSdk 31). No `INTERNET` permission. |
+| <img src="docs/pictures/icon-deck.svg" width="32" height="32" alt=""> **BT GPS Tablet** (`bt-gps-deck`) | Receives GPS on the tablet, feeds Organic Maps, and provides the Horizon home screen. Android 10+ (minSdk 29), landscape. No `INTERNET` permission. |
+| <img src="docs/pictures/icon-radio.svg" width="32" height="32" alt=""> **BT GPS Radio** (`bt-gps-radio`, optional) | Streams internet radio into the deck. Android 10+ (minSdk 29), requires internet. No location or Bluetooth permissions. |
 
-![Organic Maps with the car's position, and the deck's two buttons at the bottom right](docs/pictures/map.png)
+All three apps automatically switch to Turkish on devices set to Turkish and English on all other languages.
 
-*The map: Organic Maps, map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The two buttons at the
-bottom right belong to the deck.*
+## Screenshots
 
-**Where the pictures come from:** none is a photo of a real tablet. The screens are drawn by the app's own code on a computer,
-and the map is from an Android 10 emulator that plays a made-up drive through the real Istanbul. On the screens, the places, songs, artists, stations and covers are
-invented. [How to make them again](docs/pictures/README.md).
+> All app screenshots and the map replay below use **synthetic sample data** from [`deck/src/debug/assets/drive.csv`](deck/src/debug/assets/drive.csv) (a made-up Istanbul route). Place names, songs, artists, radio stations, and cover art are invented. No real tablet photos or personal locations are used. See [how they are generated](docs/pictures/README.md).
 
-## The three apps
+| Screen | Preview (adapts to light/dark theme) |
+| --- | --- |
+| **Music** — cover art colors, large playback controls, volume & brightness bars | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/music-night-en.png"><source media="(prefers-color-scheme: light)" srcset="docs/pictures/music-day-en.png"><img alt="BT GPS Tablet music screen with invented album art, playback controls, and volume/brightness bars" src="docs/pictures/music-day-en.png" width="420"></picture> |
+| **Radio** (optional) — six large station tiles with playback controls | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/radio-night-en.png"><source media="(prefers-color-scheme: light)" srcset="docs/pictures/radio-day-en.png"><img alt="BT GPS Tablet radio screen showing six large station tiles" src="docs/pictures/radio-day-en.png" width="420"></picture> |
+| **All** — saved places, music, radio, apps, setup checklist, and settings | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/everything-night-en.png"><source media="(prefers-color-scheme: light)" srcset="docs/pictures/everything-day-en.png"><img alt="BT GPS Tablet All screen showing saved places, music, radio, apps, setup, and tablet settings tiles" src="docs/pictures/everything-day-en.png" width="420"></picture> |
+| **BT GPS Phone** — one-time setup and ready status *(uses a single dark screen)* | <img alt="BT GPS Phone ready status screen showing generic background-keep-alive instructions" src="docs/pictures/phone-en.png" width="220"> |
 
-| | App | Installed on | Needs |
-|---|---|---|---|
-| <img src="docs/pictures/icon-phone.svg" width="48" alt=""> | **BT GPS Phone** sends the position | phone | Android 12 or later |
-| <img src="docs/pictures/icon-deck.svg" width="48" alt=""> | **BT GPS Tablet** receives it and feeds the map | tablet | Android 10 or later, landscape |
-| <img src="docs/pictures/icon-radio.svg" width="48" alt=""> | **BT GPS Radio** plays internet radio, optional | tablet | Android 10 or later, and internet |
+![Organic Maps following the synthetic drive.csv route with the deck's Home and Play/Pause overlay buttons at bottom right](docs/pictures/map.png)
 
-They speak Turkish on a device that is set to Turkish, and English on every other.
+*Map: Organic Maps, map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The two buttons at the bottom right belong to BT GPS Tablet.*
 
-## What has been tried, and what has not
+## Features
 
-| | |
-|---|---|
-| **On real devices** (a Huawei MatePad T8 with Android 10 and a Poco X7 Pro) | The phone wakes up in the pocket and connects, the tablet accepts the position, and Organic Maps shows it. The two buttons stand in the right place over the map. |
-| **On emulators only** | Android 10 without and Android 15 with Google services: Organic Maps follows a replayed drive. |
-| **On a computer only** | Other screen sizes, the radio, the instructions for each brand, and the icons. |
-| **Not yet** | The full test in a moving car: tunnels, heat, the voice over the car's speakers. Any other tablet or phone. |
+- **Automatic Bluetooth wake-up:** Open BT GPS Tablet and your phone starts sending via Bluetooth RFCOMM and Companion Device Presence. *Limitation:* OEM battery managers (HyperOS, EMUI, Samsung, Lenovo) kill background apps unless you enable autostart and unrestricted battery once in system settings.
+- **Fresh-only GPS, never faked:** Warns after 3 s without a new fix, drops and never shows or publishes positions older than 8 s, and never invents speed or bearing. *Limitation:* In tunnels or when phone GPS drops, the map holds still until a fresh fix arrives.
+- **Offline navigation with Organic Maps:** One-tap place tiles open Organic Maps at the saved coordinates, and two optional landscape buttons float over the map (Home / Play-Pause). *Limitations:* Route handover takes **two taps** inside Organic Maps ("Route to", then "Start"); offline Turkish voice guidance uses **eSpeak NG** from F-Droid; the overlay buttons hide automatically when the tablet is rotated upright.
+- **Horizon day/dusk/night dashboard & media:** Adapts colors to sun elevation (day, dusk, night) with touch targets at least 56 dp tall, plus music controls and a brightness bar. *Limitations:* Showing song title, artist, and cover art requires optional Notification Access (notifications themselves are never read); the brightness bar requires optional "Modify system settings" (`WRITE_SETTINGS`) permission.
+- **Optional internet radio (`bt-gps-radio`):** Large station tiles, search powered by [Radio Browser](https://www.radio-browser.info), and automatic pause when offline or on audio focus loss. *Limitations:* Uses mobile data when tethered (~29 MB/h at 64 kbit/s, ~58 MB/h at 128 kbit/s, shown per station); allows cleartext `http://` audio streams because many stations offer nothing else (search always uses HTTPS); Radio Browser counts station play clicks. True FM radio requires a built-in FM app from the tablet's maker.
+- **Auto-shutdown & heat warning:** Closes the bridge 30 s after car power disconnects (with a "Stay on" button) and warns when battery temperature reaches 45 °C. *Limitation:* The warning only works while active—never leave a tablet inside a hot parked car.
+- **Strict privacy & permission boundaries:** `:phone` and `:deck` declare **zero `INTERNET` permission**. Optional `:radio` intentionally declares `INTERNET` with **zero location and zero Bluetooth permissions**. Zero Google Play services, Firebase, ads, analytics, or accounts—enforced automatically on every APK in CI.
 
-The open points are in the [checklist](docs/DEVICE_CHECKLIST.md). If you try it on another tablet, please open an issue and say how it went.
+| Testing level | What was verified |
+| --- | --- |
+| **Real hardware** (Huawei MatePad T8 / Android 10 & Poco X7 Pro) | Pocket wake-up, Bluetooth GPS bridge, Organic Maps live tracking, and map overlay button placement. |
+| **Android emulators** (CI: API 29 no-GMS & API 35 GMS) | Organic Maps follows the replayed `drive.csv` route end-to-end; radio discovery, local playback, audio focus, and overlay controls. |
+| **Open checklist** ([`docs/DEVICE_CHECKLIST.md`](docs/DEVICE_CHECKLIST.md)) | Full moving-car road test (tunnels, heat, AUX voice over speakers), real radio stations/mobile data, and other tablet/phone models. |
 
-## Install
+## Installation
 
-**There is no release yet.** It comes after the test in the car. Until then there are only debug builds: open the latest
-[CI run](https://github.com/order-afk/bt-gps-deck/actions/workflows/ci.yml) (you have to be signed in to GitHub), download `debug-apks`, and
-install
+1. **Download the release:** Open [GitHub Releases](https://github.com/order-afk/bt-gps-deck/releases/latest) and download `bt-gps-phone-*.apk`, `bt-gps-deck-*.apk`, optional `bt-gps-radio-*.apk`, and `SHA256SUMS`.
+2. **Verify checksums** (recommended):
+   ```bash
+   sha256sum -c SHA256SUMS
+   ```
+3. **Install the APKs:** Install `bt-gps-phone-*.apk` on your phone, `bt-gps-deck-*.apk` on your tablet, and (if desired) `bt-gps-radio-*.apk` on the tablet.
+   - Always take all three APKs from the **same release**. BT GPS Tablet verifies BT GPS Radio by signing key, so release and debug builds cannot be mixed.
+   - **Upgrading from a debug build?** Signed releases cannot install over CI debug builds because the keys differ. Write down your saved places and radio stations first, uninstall the debug apps, then install the release APKs and repeat setup.
+   - Newer releases install directly over older releases without uninstalling.
+4. **Install [Organic Maps](https://organicmaps.app)** on the tablet and download the offline regional maps you need inside it.
+5. **Install offline voice (eSpeak NG):** For Turkish (or other languages unsupported by your tablet's default engine), install **eSpeak NG** (`com.reecedunn.espeak`) from F-Droid, set it as the default speech engine in Android settings, then restart Organic Maps and enable **Voice Instructions** and your voice language.
+6. **Pair and finish setup:** Pair the phone and tablet in Bluetooth settings. On the tablet, enable **Developer options** (tap *Build number* seven times) and set **Select mock location app** to **BT GPS Tablet**. Enable Location on both devices, open both apps, and follow every in-app setup step (including brand-specific autostart and battery settings).
+7. **Start before driving:** Open **BT GPS Tablet** before Organic Maps (Organic Maps checks for a location provider when it starts). Complete all setup while parked.
 
-1. `phone-debug.apk` on the phone,
-2. `deck-debug.apk` on the tablet, and `radio-debug.apk` too if you want the radio,
-3. Organic Maps on the tablet, and in it the maps you need.
+## FAQ
 
-Then pair the two devices in the Bluetooth settings, open both apps, and go through their setup. It names each thing that is missing.
+**Does GPS and navigation work without internet?**
+Yes. Neither BT GPS Phone nor BT GPS Tablet has `INTERNET` permission, and Organic Maps uses downloaded offline maps. Only optional BT GPS Radio needs internet.
 
-- **A newer build goes over the old one.** Do not uninstall first, as that also removes the permissions and settings.
-- **A release does not install over a debug build**, as the two are signed with different keys. Remove the debug app first, on the phone
-  and on the tablet. **That also removes its permissions and settings**: the chosen phone, the saved places, the stations and the choice as
-  mock location app. Write down your places before, and go through the setup again after.
-- Take all three apps from the same place. The deck knows its radio by the key, so a release and a debug build do not work together.
+**Why does BT GPS Tablet ask for Notification Access?**
+Only if you want song titles, artists, and album covers on the home and music screens. Android restricts active media session metadata behind that permission; the app never reads notifications. Basic play/pause/skip buttons work without it.
 
-**Set everything up before you drive.** Behind the wheel, leave the tablet to a passenger or alone.
+**The accessibility/overlay/notification switch is greyed out on Android 13+.**
+Tap the locked switch once and dismiss the warning, then open *App info* → three dots (top right) → **Allow restricted settings**, and try the switch again.
 
-## The radio
+**Why does starting a route take two taps in Organic Maps?**
+BT GPS Tablet opens the saved place via a standard `geo:` link so Organic Maps routes from your live position. Organic Maps then asks you to confirm the destination ("Route to") and press "Start".
 
-With BT GPS Radio installed the deck has a "Radio" with large tiles, unless another radio app was chosen. A few Turkish stations are
-there from the start. Before the drive, search, add, sort and remove stations in the app itself. The list comes from
-[Radio Browser](https://www.radio-browser.info), which counts how often a station is played.
+**Why won't the release APK install over my existing debug APK?**
+Debug and release builds are signed with different keys. Back up your saved places and stations, uninstall the debug apps on both devices, install the release APKs from the same release, and re-run setup.
 
-- **It uses mobile data** when the tablet is online through the phone: about 29 MB per hour at 64 kbit/s and 58 MB at 128. The app
-  shows this for each station.
-- **Plain http is allowed in the radio, and only there.** Many stations offer nothing else. Whoever runs the network can then see
-  and change what is played. The search itself always uses https.
+## Development
 
-## For developers
+| Module | Purpose |
+| --- | --- |
+| `:phone` | `app.btgpsdeck.phone` — Bluetooth GPS sender (Android 12+, no `INTERNET`) |
+| `:deck` | `app.btgpsdeck.deck` — Tablet receiver, mock GPS sink, Horizon UI (Android 10+, no `INTERNET`) |
+| `:radio` | `app.btgpsdeck.radio` — Optional Media3 internet radio (`INTERNET`, no location/Bluetooth) |
+| `:core` | Pure Kotlin protocol, framing, daylight, signal, park, and heat rules |
 
-| Module | What it is |
-|---|---|
-| `:phone` | `app.btgpsdeck.phone` |
-| `:deck` | `app.btgpsdeck.deck` |
-| `:radio` | `app.btgpsdeck.radio`, the only one with `INTERNET` |
-| `:core` | shared rules and wire format, pure Kotlin |
+- Architecture & design specs: [`docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md`](docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md) and [`docs/superpowers/specs/2026-12-30-horizon-design.md`](docs/superpowers/specs/2026-12-30-horizon-design.md)
+- Roadmap: [`docs/superpowers/plans/2026-12-30-every-tablet-roadmap.md`](docs/superpowers/plans/2026-12-30-every-tablet-roadmap.md)
 
-- Design: [`docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md`](docs/superpowers/specs/2026-12-26-bt-gps-deck-design.md)
-- Look and layout of the deck: [`docs/superpowers/specs/2026-12-30-horizon-design.md`](docs/superpowers/specs/2026-12-30-horizon-design.md)
-- Plan and progress: [`docs/superpowers/plans/2026-12-26-bt-gps-deck.md`](docs/superpowers/plans/2026-12-26-bt-gps-deck.md)
-- What comes next: [`docs/superpowers/plans/2026-12-30-every-tablet-roadmap.md`](docs/superpowers/plans/2026-12-30-every-tablet-roadmap.md)
+### Build & QA Gate
 
-### Try the deck without a phone
-
-Debug builds of `:deck` can play a drive on an emulator or a tablet. It takes the place of the phone until
-the app is stopped.
-
-```bash
-adb shell am start -n app.btgpsdeck.deck/.replay.ReplayActivity
-```
-
-The bundled `drive.csv` is made up: 200 seconds in Istanbul with a red light and a tunnel. To play another one, push it
-to `/sdcard/Android/data/app.btgpsdeck.deck/files/drive.csv`.
-
-### Build
-
-Needs JDK 17 or later and an Android SDK in `ANDROID_HOME`.
+Requires JDK 17+ and an Android SDK in `ANDROID_HOME`.
 
 ```bash
 ./scripts/qa-gate.sh
 ```
 
-This is what CI runs: unit tests, lint, all builds, and a check of the APKs: no `INTERNET` in `:phone` and
-`:deck`, no location and no Bluetooth in `:radio`, and no Google Play services or Firebase in any of them. It also signs the release
-builds with a key that it throws away, and checks that the debug key is refused.
+This runs unit tests, lint, debug/release builds, verifies APK permissions and absence of Google Play services / Firebase dex classes, checks throwaway release signing, and rejects the committed `keystore/debug.keystore` for releases.
 
-After that, CI installs `deck-debug.apk` and the newest Organic Maps on two emulators, Android 10 without and Android 15 with
-Google services, plays the bundled drive, and checks that Organic Maps follows it. With an emulator running and Organic Maps
-downloaded from its [releases](https://github.com/organicmaps/organicmaps/releases) (`*-web-release.apk`):
+### Replay a Synthetic Drive Without a Phone
 
 ```bash
-./scripts/emulator-check.py deck/build/outputs/apk/debug/deck-debug.apk organicmaps.apk emulator
+adb shell am start -n app.btgpsdeck.deck/.replay.ReplayActivity
 ```
 
-Debug builds are signed with the committed `keystore/debug.keystore`, which is what lets them install over each
-other. It protects nothing and must never sign a release.
+Debug builds replay `deck/src/debug/assets/drive.csv` (200 seconds in Istanbul with a red light and tunnel).
 
-### Make a release
+### Regenerate README Screenshots
 
-Not before the test in the car has passed.
+```bash
+BT_GPS_DECK_IMAGES="$PWD/docs/pictures" ./scripts/readme-pictures.sh
+```
 
-On GitHub: Actions > Release > Run workflow > **Run workflow**. It takes the next version by itself (0.1, 0.2, ...), runs the whole gate,
-signs all three apps with the one release key, and publishes them with the tag. Two fields are optional: a version of your own, and "draft",
-which publishes nothing until somebody opens the draft and presses "Publish release".
+Both `ReadmePicturesTest` (`:deck`) and `PhoneReadmePicturesTest` (`:phone`) are skipped by default unless `BT_GPS_DECK_IMAGES` is set, so normal `./gradlew test` and `./scripts/qa-gate.sh` runs never overwrite images. The script also refreshes SVG app icons, optimizes `map.png` under 300 KB, and verifies the 300 KB per-file / 2 MB total budgets.
 
-Once before the first release, the owner runs `scripts/setup-release-key.sh` on their own computer. It makes the key and stores it on GitHub.
+### Emulator Check & Releases
 
-The key is not in the repository. It has the alias `bt-gps-deck` and is stored, with its password, in the secrets `RELEASE_KEYSTORE_BASE64` and
-`RELEASE_KEYSTORE_PASSWORD` of the environment `release`, which only `main` may use. The steps that build never see it. **If the key
-is lost, no update can be installed over a release any more**, so its owner keeps two copies elsewhere.
+CI runs [`scripts/emulator-check.py`](scripts/emulator-check.py) on API 29 (no Google services) and API 35 (with Google services) using the latest Organic Maps web APK. Maintainers publish signed releases via **Actions → Release → Run workflow** on `main` (see [`.github/workflows/release.yml`](.github/workflows/release.yml)). The release key lives only in GitHub Environment secrets (`release`) and is never committed.
+
+## Help & Contributing
+
+- **Testing on another tablet or phone?** Walk through [`docs/DEVICE_CHECKLIST.md`](docs/DEVICE_CHECKLIST.md) and open a [GitHub Issue](https://github.com/order-afk/bt-gps-deck/issues) with your device model, Android version, and results.
+- **Reporting a bug:** Use **Share the logs** inside both apps (**All → Setup** on the tablet). Logs contain timing, drop reasons, and wake-up triggers—never GPS coordinates.
+
+## Legal & Safety Notice
+
+Set up everything and pick your destination **before driving**. Do not operate the tablet while behind the wheel—leave it to a passenger or leave it alone. Mount the tablet so it never blocks the road view, airbags, or vehicle controls, and obey local traffic laws. **Never leave the tablet in a hot parked car**; heat can damage the battery and cause swelling or fire. This software is provided as-is without warranty of any kind.
 
 ## License
 
 Copyright (C) 2026 order-afk
 
-`GPL-3.0-or-later`: GNU General Public License v3.0 or any later version. The full text is in [`LICENSE`](LICENSE).
+Licensed under `GPL-3.0-or-later` (GNU General Public License v3.0 or any later version). See [`LICENSE`](LICENSE).
