@@ -164,6 +164,44 @@ class FrameCodecTest {
         )
     }
 
+    @Test
+    fun `encoded wire format matches exact BG2 ASCII and CRC32 specification`() {
+        val posBody = "BG2,P,7,90000,${full.fix.latitude},${full.fix.longitude},${full.fix.altitudeM}," +
+            "${full.fix.speedMps},${full.fix.bearingDeg},${full.fix.accuracyM},${full.fix.ageMs}"
+        assertEquals("\n${withChecksum(posBody)}\n", FrameEncoder.encode(full).decodeToString())
+
+        val bareBody = "BG2,P,8,91000,-33.8568,-151.2153,,,,12.5,0"
+        assertEquals("\n${withChecksum(bareBody)}\n", FrameEncoder.encode(bare).decodeToString())
+
+        val hbBody = "BG2,H,9,91500,FIXED"
+        assertEquals("\n${withChecksum(hbBody)}\n", FrameEncoder.encode(heartbeat).decodeToString())
+    }
+
+    @Test
+    fun `encoder is thread safe across concurrent callers`() {
+        val failures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+        val threads = List(4) { id ->
+            Thread {
+                try {
+                    val decoder = FrameDecoder()
+                    repeat(500) { i ->
+                        val frame = if (i % 2 == 0) {
+                            full.copy(seq = id * 1000L + i)
+                        } else {
+                            heartbeat.copy(seq = id * 1000L + i)
+                        }
+                        assertEquals(listOf(frame), decoder.feed(FrameEncoder.encode(frame)))
+                    }
+                } catch (t: Throwable) {
+                    failures += t
+                }
+            }
+        }
+        threads.forEach(Thread::start)
+        threads.forEach(Thread::join)
+        assertEquals(emptyList<Throwable>(), failures)
+    }
+
     private fun withChecksum(body: String): String {
         val crc = java.util.zip.CRC32().apply { update(body.encodeToByteArray()) }.value
         return body + "*" + crc.toString(16).padStart(8, '0')

@@ -135,31 +135,54 @@ class Bridge(
         val nowMs = arrivedAtNanos.toMs()
         when (frame) {
             is Frame.Heartbeat -> {
+                val nextBefore = monitor.nextChangeAt(nowMs)
                 monitor.onFrame(frame, nowMs)
-                if (mutableState.value.phoneGps != frame.gps) log("phone GPS: ${frame.gps}")
-                mutableState.value = mutableState.value.copy(phoneGps = frame.gps)
+                if (mutableState.value.phoneGps != frame.gps) {
+                    log("phone GPS: ${frame.gps}")
+                    mutableState.value = mutableState.value.copy(phoneGps = frame.gps)
+                }
+                if (monitor.nextChangeAt(nowMs) != nextBefore) refresh()
             }
             is Frame.Position -> {
+                val nextBefore = monitor.nextChangeAt(nowMs)
                 val fix = frame.fix.olderBy(monitor.extraDeliveryMs(frame, nowMs))
                 if (jumpFilter.accept(fix, nowMs)) {
                     monitor.onFrame(frame, nowMs)
-                    if (monitor.stateAt(nowMs).isUsable) publish(fix, arrivedAtNanos)
+                    if (monitor.stateAt(nowMs).isUsable) {
+                        publish(fix, arrivedAtNanos)
+                    } else {
+                        updateSignal()
+                    }
+                    stateMayChange.trySend(Unit)
+                } else if (monitor.nextChangeAt(nowMs) != nextBefore) {
+                    refresh()
                 }
             }
         }
-        refresh()
     }
 
     private fun publish(fix: Fix, arrivedAtNanos: Long) {
         val result = sink.publish(fix, arrivedAtNanos)
-        setSink(result)
+        val old = mutableState.value
+        if (old.sink != result) log("mock location: $result")
         rejected = result != SinkResult.OK
-        mutableState.value = mutableState.value.copy(lastFix = fix.takeUnless { rejected })
+        val signal = signalNow()
+        val nextFix = fix.takeUnless { rejected }
+        if (!signal.isUsable && nextFix != null) sink.stop()
+        if (signal != old.signal) log("signal: ${old.signal} -> $signal")
+        mutableState.value = old.copy(
+            sink = result,
+            signal = signal,
+            lastFix = nextFix.takeIf { signal.isUsable },
+        )
     }
 
     private fun setSink(result: SinkResult) {
-        if (mutableState.value.sink != result) log("mock location: $result")
-        mutableState.value = mutableState.value.copy(sink = result)
+        val old = mutableState.value
+        if (old.sink != result) {
+            log("mock location: $result")
+            mutableState.value = old.copy(sink = result)
+        }
     }
 
     /** A position gets old without any event, so something has to look at the right moment. */
@@ -184,7 +207,10 @@ class Bridge(
         val signal = signalNow()
         if (!signal.isUsable && old.lastFix != null) sink.stop()
         if (signal != old.signal) log("signal: ${old.signal} -> $signal")
-        mutableState.value = old.copy(signal = signal, lastFix = old.lastFix.takeIf { signal.isUsable })
+        val nextFix = old.lastFix.takeIf { signal.isUsable }
+        if (signal != old.signal || nextFix != old.lastFix) {
+            mutableState.value = old.copy(signal = signal, lastFix = nextFix)
+        }
     }
 
     /** The phone's position may be fresh, but it is not live for the driver when the map cannot follow it. */

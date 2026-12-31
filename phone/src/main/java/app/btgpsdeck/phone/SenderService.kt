@@ -33,20 +33,23 @@ class SenderService : Service() {
     private var sender: Sender? = null
     private var wakeAgain = false
     private var lastStartId = 0
+    private var foregroundTypes = 0
     private lateinit var wakeLock: PowerManager.WakeLock
+    private lateinit var foregroundNotification: Notification
 
     override fun onCreate() {
         super.onCreate()
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "btgpsdeck:sender")
         wakeLock.setReferenceCounted(false)
+        foregroundNotification = buildForegroundNotification()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         if (intent == null) log("restarted by the system")
         // Without the location type the tablet still hears what is wrong.
-        if (!becomeLocationService() && !becomeForeground(FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)) {
+        if (!becomeLocationService(force = true) && !becomeForeground(FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -57,7 +60,7 @@ class SenderService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
-        wakeLock.release()
+        if (wakeLock.isHeld) wakeLock.release()
         mutableConnected.value = false
         super.onDestroy()
     }
@@ -73,7 +76,7 @@ class SenderService : Service() {
         }
         val sender = Sender(
             listenerOf(adapter, Tablets(this)::isChosen),
-            AndroidGps(this, prepare = ::becomeLocationService),
+            AndroidGps(this, prepare = { becomeLocationService(force = false) }),
             SystemClock::elapsedRealtime,
             ::log,
         )
@@ -87,7 +90,7 @@ class SenderService : Service() {
                 wakeAgain = false
                 startSender()
             } else {
-                wakeLock.release()
+                if (wakeLock.isHeld) wakeLock.release()
                 // Not if the tablet gave a new sign in the meantime: onStartCommand is then about to run again.
                 stopSelfResult(lastStartId)
             }
@@ -98,11 +101,16 @@ class SenderService : Service() {
      * Android refuses the location type without the permission, and gives no positions without the type. It is tried again
      * while the service runs, so allowing the position later is enough.
      */
-    private fun becomeLocationService() = mayUseLocation() &&
-        becomeForeground(FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or FOREGROUND_SERVICE_TYPE_LOCATION)
+    private fun becomeLocationService(force: Boolean): Boolean {
+        if (!mayUseLocation()) return false
+        val types = FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or FOREGROUND_SERVICE_TYPE_LOCATION
+        if (!force && foregroundTypes == types) return true
+        return becomeForeground(types)
+    }
 
     private fun becomeForeground(types: Int): Boolean = try {
-        startForeground(NOTIFICATION_ID, notification(), types)
+        startForeground(NOTIFICATION_ID, foregroundNotification, types)
+        foregroundTypes = types
         true
     } catch (e: SecurityException) {
         log("foreground service refused: $e")
@@ -112,7 +120,7 @@ class SenderService : Service() {
         false
     }
 
-    private fun notification(): Notification {
+    private fun buildForegroundNotification(): Notification {
         val channel = NotificationChannel(
             CHANNEL_ID, getString(R.string.channel_sender), NotificationManager.IMPORTANCE_LOW,
         )

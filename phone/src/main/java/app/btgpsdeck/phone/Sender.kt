@@ -128,20 +128,30 @@ class Sender(
                 gps.start { fixes.trySend(it) }
                 val writing = Mutex()
                 var seq = 0L
-                suspend fun send(frame: (seq: Long, nowMs: Long) -> Frame) = writing.withLock {
-                    tablet.write(FrameEncoder.encode(frame(seq++, elapsedMs())))
-                }
+                var lastHeartbeatGps: GpsState? = null
+                var lastPositionSentAtMs: Long? = null
                 launch {
                     while (true) {
-                        send { seq, nowMs -> Frame.Heartbeat(seq, nowMs, gps.state()) }
+                        writing.withLock {
+                            val nowMs = elapsedMs()
+                            val state = gps.state()
+                            val stateChanged = state != lastHeartbeatGps
+                            val silent = lastPositionSentAtMs?.let { nowMs - it > HEARTBEAT_MS } ?: true
+                            if (stateChanged || silent) {
+                                tablet.write(FrameEncoder.encode(Frame.Heartbeat(seq++, nowMs, state)))
+                                lastHeartbeatGps = state
+                            }
+                        }
                         delay(HEARTBEAT_MS)
                     }
                 }
                 launch {
                     for (measured in fixes) {
-                        send { seq, nowMs ->
+                        writing.withLock {
+                            val nowMs = elapsedMs()
                             val ageMs = (nowMs - measured.measuredAtMs).coerceAtLeast(0)
-                            Frame.Position(seq, nowMs, measured.fix.copy(ageMs = ageMs))
+                            tablet.write(FrameEncoder.encode(Frame.Position(seq++, nowMs, measured.fix.copy(ageMs = ageMs))))
+                            lastPositionSentAtMs = nowMs
                         }
                     }
                 }
