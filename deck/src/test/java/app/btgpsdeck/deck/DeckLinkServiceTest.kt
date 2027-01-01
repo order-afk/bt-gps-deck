@@ -25,6 +25,7 @@ import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.link.SendingPhone
 import app.btgpsdeck.deck.location.TestProviders
 import app.btgpsdeck.deck.music.MusicAccess
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -391,6 +392,74 @@ class DeckLinkServiceTest {
         destroy()
         assertNull(alert(R.string.alert_heat))
         assertEquals(TabletState(), DeckLinkService.tablet.value)
+    }
+
+    @Test
+    fun `sub-degree temperature jitter does not spam TabletState while preserving 45 C and 43 C hysteresis`() {
+        start(plugged = true)
+        val emitted = mutableListOf<TabletState>()
+        val job = kotlinx.coroutines.MainScope().launch {
+            DeckLinkService.tablet.collect { emitted += it }
+        }
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            emitted.clear()
+
+            temperature(441)
+            temperature(445)
+            temperature(449)
+            assertEquals("same whole degree 44 C emits once", 1, emitted.size)
+            assertFalse(emitted.last().hot)
+
+            temperature(450)
+            temperature(453)
+            temperature(459)
+            assertEquals("crossing 45.0 C emits once, sub-degree 45.x skipped", 2, emitted.size)
+            assertTrue(emitted.last().hot)
+
+            temperature(430)
+            temperature(434)
+            temperature(439)
+            assertEquals("43.0 C stays hot (hysteresis), sub-degree 43.x skipped", 3, emitted.size)
+            assertTrue(emitted.last().hot)
+
+            temperature(429)
+            assertEquals("42.9 C clears hot immediately", 4, emitted.size)
+            assertFalse(emitted.last().hot)
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test
+    fun `Alerts skips redundant cancel IPCs during steady LIVE and OK fixes and cancels once on recovery`() {
+        val cancelled = mutableListOf<Int>()
+        val alerts = Alerts(app) { nm, id ->
+            cancelled += id
+            nm.cancel(id)
+        }
+        // First healthy state clears conservative initial flags once.
+        alerts.onBridge(live())
+        cancelled.clear()
+
+        // Steady-state LIVE + OK fixes must invoke cancel zero times.
+        repeat(10) { alerts.onBridge(live()) }
+        assertEquals(emptyList<Int>(), cancelled)
+
+        // Signal loss -> recovery invokes cancel exactly once.
+        alerts.onBridge(DeckState(SignalState.LOST, phoneName = "Poco", sink = SinkResult.OK))
+        assertNotNull(alert(R.string.alert_signal_lost))
+        repeat(5) { alerts.onBridge(live()) }
+        assertNull(alert(R.string.alert_signal_lost))
+        assertEquals(1, cancelled.size)
+
+        // Mock location loss -> recovery invokes cancel exactly once.
+        cancelled.clear()
+        alerts.onBridge(DeckState(SignalState.WAITING, phoneName = "Poco", sink = SinkResult.NOT_ALLOWED))
+        assertEquals(1, this.alerts.size)
+        repeat(5) { alerts.onBridge(live()) }
+        assertEquals(0, this.alerts.size)
+        assertEquals(1, cancelled.size)
     }
 
     @Test

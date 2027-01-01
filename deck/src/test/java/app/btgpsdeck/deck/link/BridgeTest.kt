@@ -214,6 +214,36 @@ class BridgeTest {
     }
 
     @Test
+    fun `heartbeats update phoneGps without resetting WARNING or LOST thresholds`() = runTest {
+        val setup = startBridge()
+        drive(setup.phone, seconds = 1)
+        assertEquals(LIVE, setup.state.signal)
+
+        // Steady heartbeats without positions must update phoneGps while preserving exact 3000 ms / 8000 ms limits.
+        pass(1000)
+        setup.phone.sendHeartbeat(GpsState.SEARCHING)
+        runCurrent()
+        assertEquals(GpsState.SEARCHING, setup.state.phoneGps)
+        assertEquals(LIVE, setup.state.signal)
+
+        pass(2000)
+        assertEquals(LIVE, setup.state.signal)
+        pass(1)
+        assertEquals(WARNING, setup.state.signal)
+
+        pass(2000)
+        setup.phone.sendHeartbeat(GpsState.DISABLED)
+        runCurrent()
+        assertEquals(GpsState.DISABLED, setup.state.phoneGps)
+        assertEquals(WARNING, setup.state.signal)
+
+        pass(2999)
+        assertEquals(WARNING, setup.state.signal)
+        pass(1)
+        assertEquals(LOST, setup.state.signal)
+    }
+
+    @Test
     fun `state changes to the millisecond without any frame`() = runTest {
         val setup = startBridge()
         drive(setup.phone, seconds = 1)

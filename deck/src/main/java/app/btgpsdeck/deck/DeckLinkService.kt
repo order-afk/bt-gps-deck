@@ -66,6 +66,7 @@ class DeckLinkService : Service() {
     private val heat = HeatPolicy()
     private val events = Events()
     private lateinit var wakeLock: PowerManager.WakeLock
+    private lateinit var foregroundNotification: Notification
     private lateinit var sink: MockGpsSink
     private lateinit var alerts: Alerts
     private lateinit var mapButtons: MapButtonsWindow
@@ -94,6 +95,7 @@ class DeckLinkService : Service() {
         val power = getSystemService(PowerManager::class.java)
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "btgpsdeck:bridge")
         wakeLock.setReferenceCounted(false)
+        foregroundNotification = buildForegroundNotification()
         sink = MockGpsSink(getSystemService(LocationManager::class.java))
         screenOn = power.isInteractive
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -272,7 +274,11 @@ class DeckLinkService : Service() {
             log(if (hot) "battery is hot" else "battery has cooled down")
             alerts.onHeat(hot)
         }
-        mutableTablet.value = old.copy(temperatureTenths = tenths, hot = hot)
+        val oldDegrees = old.temperatureTenths?.let { Math.floorDiv(it, 10) }
+        val newDegrees = Math.floorDiv(tenths, 10)
+        if (hot != old.hot || oldDegrees != newDegrees) {
+            mutableTablet.value = old.copy(temperatureTenths = tenths, hot = hot)
+        }
     }
 
     private inner class Events : BroadcastReceiver() {
@@ -318,7 +324,7 @@ class DeckLinkService : Service() {
     }
 
     private fun becomeForeground(): Boolean = try {
-        startForeground(NOTIFICATION_ID, notification(), FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        startForeground(NOTIFICATION_ID, foregroundNotification, FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         true
     } catch (e: SecurityException) {
         log("foreground service refused: $e")
@@ -328,7 +334,7 @@ class DeckLinkService : Service() {
         false
     }
 
-    private fun notification(): Notification {
+    private fun buildForegroundNotification(): Notification {
         val channel = NotificationChannel(
             CHANNEL_ID, getString(R.string.channel_bridge), NotificationManager.IMPORTANCE_LOW,
         )

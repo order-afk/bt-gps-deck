@@ -103,6 +103,58 @@ class SenderTest {
     }
 
     @Test
+    fun `steady 1 Hz positions suppress redundant heartbeats after initial connect`() = runTest {
+        startSender()
+        val tablet = connect()
+        // Initial connect always sends one heartbeat.
+        assertEquals(listOf(Frame.Heartbeat(0, 0, GpsState.FIXED)), tablet.frames())
+
+        pass(500)
+        repeat(5) { i ->
+            gps.send(FIX.copy(altitudeM = i.toDouble()), measuredAtMs = currentTime)
+            pass(1000)
+        }
+
+        val frames = tablet.frames()
+        assertEquals(1, frames.filterIsInstance<Frame.Heartbeat>().size)
+        assertEquals(5, frames.filterIsInstance<Frame.Position>().size)
+    }
+
+    @Test
+    fun `gps state transition emits heartbeat immediately even while positions are flowing`() = runTest {
+        startSender()
+        val tablet = connect()
+        pass(500)
+        gps.send(FIX, measuredAtMs = currentTime)
+        pass(1000)
+        gps.send(FIX, measuredAtMs = currentTime)
+        // Still within 1000 ms of the last position, GPS state changes.
+        gps.state = GpsState.DISABLED
+        pass(500)
+
+        val last = tablet.frames().last() as Frame.Heartbeat
+        assertEquals(GpsState.DISABLED, last.gps)
+    }
+
+    @Test
+    fun `silence longer than one second resumes 1 Hz heartbeats`() = runTest {
+        startSender()
+        val tablet = connect()
+        pass(500)
+        gps.send(FIX, measuredAtMs = currentTime)
+        pass(1000)
+        gps.send(FIX, measuredAtMs = currentTime)
+        runCurrent()
+        val beforeSilence = tablet.frames().filterIsInstance<Frame.Heartbeat>().size
+        assertEquals(1, beforeSilence)
+
+        // Position at t=1500; t=2000 is within 1000 ms (suppressed), t=3000 & t=4000 are >1000 ms silent.
+        pass(2500)
+        val afterSilence = tablet.frames().filterIsInstance<Frame.Heartbeat>()
+        assertEquals(listOf(0L, 3000L, 4000L), afterSilence.map { it.sentAtMs })
+    }
+
+    @Test
     fun `everything stops within 30 seconds after the tablet is gone`() = runTest {
         val job = startSender()
         val tablet = connect()
