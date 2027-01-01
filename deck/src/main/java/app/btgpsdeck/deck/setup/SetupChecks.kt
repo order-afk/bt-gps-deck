@@ -13,11 +13,14 @@ import android.os.Process
 import android.provider.Settings
 import app.btgpsdeck.deck.DeckLinkService
 import app.btgpsdeck.deck.SetupItem
+import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.places.OrganicMaps
 
-/** Everything that can be read at once. [SetupItem.VOICE] never shows up here: see [hasVoice]. */
-fun missingSettings(context: Context): Set<SetupItem> {
-    val source = DeckLinkService.findSource(context)
+/**
+ * Everything that can be read at once. [SetupItem.VOICE] never shows up here: see [hasVoice]. It asks Android much, so not
+ * on the main thread. A caller that knows the chosen phone already gives it as [source].
+ */
+fun missingSettings(context: Context, source: PositionSource? = DeckLinkService.findSource(context)): Set<SetupItem> {
     return buildSet {
         val bluetoothOn = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
         if (!bluetoothOn && source?.needsBluetooth != false) add(SetupItem.BLUETOOTH)

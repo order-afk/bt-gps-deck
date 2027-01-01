@@ -34,11 +34,15 @@ import app.btgpsdeck.deck.ui.HANKEN
 import app.btgpsdeck.deck.ui.Label
 import app.btgpsdeck.deck.ui.LocalDeckColors
 
-/** Adds and removes places. [here] is the position that the map has now, or null when it has none. */
+/**
+ * Adds and removes places. [hasFix]: the map has a position now. [here] reads it when it is wanted, so that the screen is
+ * not composed again with every position while somebody types.
+ */
 @Composable
 internal fun PlacesScreen(
     places: List<Place>,
-    here: Fix?,
+    hasFix: Boolean,
+    here: () -> Fix?,
     save: (Place) -> Unit,
     remove: (String) -> Unit,
     back: () -> Unit,
@@ -51,11 +55,11 @@ internal fun PlacesScreen(
     BigButton(stringResource(R.string.back), onClick = back)
     Field(stringResource(R.string.place_name), name)
     Field(stringResource(R.string.place_coordinates), coordinates)
-    if (here == null) {
+    if (!hasFix) {
         Label(stringResource(R.string.no_position))
     } else {
         BigButton(stringResource(R.string.use_position)) {
-            coordinates.setTextAndPlaceCursorAtEnd(formatCoordinates(here.latitude, here.longitude))
+            here()?.let { coordinates.setTextAndPlaceCursorAtEnd(formatCoordinates(it.latitude, it.longitude)) }
         }
     }
     problem?.let { Label(stringResource(it), LocalDeckColors.current.alert) }

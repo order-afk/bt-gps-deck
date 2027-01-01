@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +39,7 @@ import app.btgpsdeck.deck.music.Music
 import app.btgpsdeck.deck.music.Radio
 import kotlin.math.roundToInt
 
+@Immutable
 internal class DeckActions(
     val openMap: () -> Unit,
     val openPlace: (Place) -> Unit,
@@ -72,10 +74,9 @@ internal fun DeckScreen(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val degrees = if (tablet.hot) tablet.temperatureTenths?.let { Math.floorDiv(it, 10) } else null
                 // Yellow belongs to the warning, which would also run into the sun.
-                val disc = { width: Float -> discOf(now.sun, width) }
-                    .takeIf { outlook.weather != Weather.FOG && degrees == null }
-                Sky(palette, light, outlook.weather, disc, Modifier.fillMaxSize())
-                if (outlook.fix != null) Driving(outlook, outlook.fix, palette) else Explanation(outlook, palette)
+                val sun = now.sun.takeIf { outlook.weather != Weather.FOG && degrees == null }
+                Sky(palette, light, outlook.weather, sun, Modifier.fillMaxSize())
+                if (outlook.hasPosition) Driving(outlook, palette) else Explanation(outlook, palette)
                 Label(
                     now.clock, palette.ink, 92.sp, Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp),
                     FontWeight.ExtraBold, maxLines = 1, lineHeight = 1.09.em,
@@ -91,7 +92,7 @@ internal fun DeckScreen(
 }
 
 @Composable
-private fun Driving(outlook: Outlook, fix: Fix, palette: Palette) {
+private fun Driving(outlook: Outlook, palette: Palette) {
     val title = stringResource(outlook.title)
     if (outlook.warning) {
         Plate(title, 36.sp, palette, Modifier.offset(48.dp, 30.dp))
@@ -105,7 +106,7 @@ private fun Driving(outlook: Outlook, fix: Fix, palette: Palette) {
         }
     }
     Row(Modifier.offset(40.dp, 43.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Digits(speedText(fix), palette.ink, Modifier.alignByBaseline())
+        Speed(outlook, palette.ink, 268.sp, FontWeight.ExtraBold, Modifier.alignByBaseline(), lineHeight = 1.em)
         Label(
             stringResource(R.string.speed_unit), palette.ink, 44.sp, Modifier.alignByBaseline(), FontWeight.ExtraBold,
         )
@@ -114,6 +115,12 @@ private fun Driving(outlook: Outlook, fix: Fix, palette: Palette) {
 
 /** Without a measured speed there is no number, as a zero would be a claim. */
 internal fun speedText(fix: Fix): String = fix.speedMps?.let { "${(it * 3.6f).roundToInt()}" } ?: "--"
+
+/** The one part of a screen that is composed again when the speed changes. */
+@Composable
+internal fun Speed(
+    outlook: Outlook, color: Color, size: TextUnit, weight: FontWeight, modifier: Modifier = Modifier, lineHeight: TextUnit,
+) = Label(outlook.speedNow() ?: "--", color, size, modifier, weight, maxLines = 1, lineHeight = lineHeight)
 
 /** Much of its height is empty above and below the digits, and may lie over something else. */
 @Composable
@@ -151,6 +158,8 @@ private fun Plate(text: String, size: TextUnit, palette: Palette, modifier: Modi
         )
     }
 }
+
+private val PARKING_SUN = Disc(980f, 360f, 84f)
 
 internal val GROUND_HEIGHT = 288.dp
 
@@ -217,7 +226,7 @@ internal fun ParkingScreen(seconds: Int, light: Light, keepOn: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 // Not where the sun really is: it goes down for the drive.
-                Sky(palette, light = Light.DAY, Weather.FOG, { Disc(980f, 360f, 84f) }, Modifier.fillMaxSize())
+                Sky(palette, Light.DAY, Weather.FOG, null, Modifier.fillMaxSize(), PARKING_SUN)
                 Countdown(seconds, palette)
             }
             Box(

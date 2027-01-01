@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.btgpsdeck.core.Light
 import app.btgpsdeck.core.SignalState
@@ -61,6 +61,7 @@ import app.btgpsdeck.deck.apps.InstalledApp
 import app.btgpsdeck.deck.apps.installedApps
 import app.btgpsdeck.deck.apps.start
 import app.btgpsdeck.deck.link.PhoneChoice
+import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.music.Levels
 import app.btgpsdeck.deck.music.MusicAccess
 import app.btgpsdeck.deck.music.PlayerScreen
@@ -91,11 +92,19 @@ import app.btgpsdeck.deck.ui.Now
 import app.btgpsdeck.deck.ui.ParkingScreen
 import app.btgpsdeck.deck.ui.RadioActions
 import app.btgpsdeck.deck.ui.RadioScreen
+import app.btgpsdeck.deck.ui.areaOf
 import app.btgpsdeck.deck.ui.rememberNow
 import app.btgpsdeck.deck.ui.rememberOutlook
+import app.btgpsdeck.deck.ui.speedText
+import app.btgpsdeck.deck.ui.withoutMovement
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Longer than a healthy phone needs to answer at the start of a drive. */
 private const val SCREEN_WAITS_MS = 2 * 60_000L
@@ -104,11 +113,25 @@ private const val SCREEN_WAITS_MS = 2 * 60_000L
 class MainActivity : ComponentActivity() {
     private val choice by lazy { PhoneChoice(this) }
     private val map: MapLauncher by lazy { OrganicMaps(this) }
-    private val store: PlaceStore by lazy { SavedPlaces(this) }
+    private val store: PlaceStore by lazy { SavedPlaces(this, background) }
     private val sound by lazy { SoundRemote(this, lifecycleScope) }
     private val remote get() = sound.music
     private val levels by lazy { Levels(this) }
     private var startingMusic: Job? = null
+
+    /** The chosen phone, asked for once in [connectOrAsk] and not again by everything that wants to know. */
+    private var chosenSource: PositionSource? = null
+    private var isSourceKnown = false
+
+    /** The apps are looked up once for all visits to their screen, until a package changes or the deck is left. */
+    private var installed: List<InstalledApp>? = null
+    private var packages by mutableIntStateOf(0)
+    private val onPackages = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            installed = null
+            packages++
+        }
+    }
     private var startingRadio: Job? = null
     private var screen by mutableStateOf(Screen.STATUS)
 
@@ -139,15 +162,25 @@ class MainActivity : ComponentActivity() {
         logTablet()
         setContent {
             // Out here, so that no screen starts with an empty list and fills up a moment later.
-            val places by store.places.collectAsState(emptyList())
-            val state by DeckLinkService.state.collectAsState()
-            val now = rememberNow(state.lastFix)
+            val places by store.places.collectAsStateWithLifecycle(emptyList())
+            // A position comes every second. Nothing in here is composed again for it: what the screens show of it comes
+            // by [speed] and where it is read, and the rest of the state is the same from one position to the next.
+            val state by remember { DeckLinkService.state.map { it.withoutMovement() }.distinctUntilChanged() }
+                .collectAsStateWithLifecycle(DeckLinkService.state.value.withoutMovement())
+            val area by remember { DeckLinkService.state.map { it.lastFix?.let(::areaOf) }.distinctUntilChanged() }
+                .collectAsStateWithLifecycle(DeckLinkService.state.value.lastFix?.let(::areaOf))
+            val speedState = remember { DeckLinkService.state.map(::speedOf).distinctUntilChanged() }
+                .collectAsStateWithLifecycle(speedOf(DeckLinkService.state.value))
+            val speed = remember(speedState) { { speedState.value } }
+            val now = rememberNow(area)
             val colors = if (now.sun.light == Light.NIGHT) NIGHT else DAY
             // After every look too, as a dialog can bring the bars back.
             LaunchedEffect(colors, screen.isForDriving, look) { arrangeBars(colors.dark, hidden = screen.isForDriving) }
-            CompositionLocalProvider(LocalDeckColors provides colors) { Content(state, now, places) }
+            CompositionLocalProvider(LocalDeckColors provides colors) { Content(state, now, places, speed) }
         }
     }
+
+    private fun speedOf(state: DeckState) = state.lastFix?.let(::speedText) ?: "--"
 
     /** What the design could not know about the tablet: see "Not proven until tried" there. */
     private fun logTablet() {
@@ -173,6 +206,12 @@ class MainActivity : ComponentActivity() {
         DeckLinkService.deckVisible.value = true
         connectOrAsk()
         registerReceiver(onPower, IntentFilter(Intent.ACTION_POWER_CONNECTED))
+        val packageChanges = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        registerReceiver(onPackages, packageChanges)
         sound.start()
         leaveRadioIfGone()
         levels.start()
@@ -180,6 +219,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         unregisterReceiver(onPower)
+        unregisterReceiver(onPackages)
+        // Packages may change while another app is in front, and nobody tells.
+        installed = null
         startingMusic?.cancel()
         startingRadio?.cancel()
         sound.stop()
@@ -267,19 +309,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun connectOrAsk() {
-        visit++
         when {
             !mayUseBluetooth() -> screen = Screen.NEEDS_PERMISSION
-            !isPhoneChosen() -> if (screen != Screen.CHOOSE_PHONE) screen = Screen.SETUP
+            !refreshSource() -> if (screen != Screen.CHOOSE_PHONE) screen = Screen.SETUP
             else -> {
                 DeckLinkService.start(this)
                 if (screen == Screen.NEEDS_PERMISSION) screen = Screen.STATUS
             }
         }
+        // After the phone was asked for, as what depends on the visit reads it.
+        visit++
     }
 
     /** Asks for the service's own source, so that a replay counts as chosen. */
     private fun isPhoneChosen() = DeckLinkService.findSource(this) != null
+
+    /** Asks once for all that follows. True: a phone is chosen. */
+    private fun refreshSource(): Boolean {
+        chosenSource = DeckLinkService.findSource(this)
+        isSourceKnown = true
+        return chosenSource != null
+    }
 
     private fun mayUseBluetooth() =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || checkSelfPermission(BLUETOOTH_CONNECT) == PERMISSION_GRANTED
@@ -289,9 +339,15 @@ class MainActivity : ComponentActivity() {
         getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty().sortedBy { it.name }
 
     @Composable
-    private fun Content(state: DeckState, now: Now, places: List<Place>) {
-        // The service hears about Bluetooth and the mock location app while this screen is open.
-        val missing = remember(visit, look, state.bluetoothOff, state.sink) { missingSettings(this) }
+    private fun Content(state: DeckState, now: Now, places: List<Place>, speed: () -> String) {
+        // The service hears about Bluetooth and the mock location app while this screen is open. It asks Android a lot,
+        // so not here: the last answer stays until the next one is there.
+        val known by produceState<Set<SetupItem>?>(null, visit, look, state.bluetoothOff, state.sink) {
+            value = withContext(background) {
+                missingSettings(this@MainActivity, if (isSourceKnown) chosenSource else DeckLinkService.findSource(this@MainActivity))
+            }
+        }
+        val missing = known ?: emptySet()
         val phoneChosen = SetupItem.PHONE_CHOSEN !in missing
         val back = when {
             screen == Screen.APPS -> Screen.EVERYTHING
@@ -303,7 +359,12 @@ class MainActivity : ComponentActivity() {
         BackHandler(screen == back && intent.hasCategory(Intent.CATEGORY_HOME)) {}
 
         if (screen.isForDriving) {
-            Driving(state, now, places, missing)
+            Driving(state, now, places, missing, speed)
+            return
+        }
+        // Not the setup with everything in order, for the moment until it is known what is not.
+        if (known == null) {
+            Box(Modifier.fillMaxSize().background(LocalDeckColors.current.ground))
             return
         }
         Box(Modifier.fillMaxSize().background(LocalDeckColors.current.ground).safeDrawingPadding()) {
@@ -320,8 +381,8 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Driving(state: DeckState, now: Now, places: List<Place>, missing: Set<SetupItem>) {
-        val tablet by DeckLinkService.tablet.collectAsState()
+    private fun Driving(state: DeckState, now: Now, places: List<Place>, missing: Set<SetupItem>, speed: () -> String) {
+        val tablet by DeckLinkService.tablet.collectAsStateWithLifecycle()
         // On battery the screen may sleep, and that then ends the bridge. At home on the charger nobody answers, so the
         // screen waits for the phone only for a while. Once it is dark, a phone that answers does not light it again.
         val noLink = state.signal == SignalState.NO_LINK
@@ -364,21 +425,27 @@ class MainActivity : ComponentActivity() {
                 ),
             )
         }
-        val outlook = rememberOutlook(state)
-        val music by remote.music.collectAsState()
-        val radio by sound.radio.radio.collectAsState()
-        val source by sound.source.collectAsState()
+        val openApp = remember { { app: InstalledApp -> open(app.start(), R.string.cannot_open_app) } }
+        val keepOn = remember { { DeckLinkService.keepOn(this) } }
+        val outlook = rememberOutlook(state, speed)
+        val music by remote.music.collectAsStateWithLifecycle()
+        val radio by sound.radio.radio.collectAsStateWithLifecycle()
+        val source by sound.source.collectAsStateWithLifecycle()
         val light = now.sun.light
         val parkSeconds = tablet.parkSeconds
         when {
-            parkSeconds != null -> ParkingScreen(parkSeconds, light) { DeckLinkService.keepOn(this) }
+            parkSeconds != null -> ParkingScreen(parkSeconds, light, keepOn)
             screen == Screen.EVERYTHING -> EverythingScreen(outlook, light, places, missing, radio != null, actions)
             screen == Screen.APPS -> {
-                val apps by produceState<List<InstalledApp>?>(null, visit) { value = installedApps(this@MainActivity) }
-                AppsScreen(apps, outlook, light, open = { open(it.start(), R.string.cannot_open_app) }, actions.home)
+                val apps by produceState(installed, packages) {
+                    value = installed ?: installedApps(this@MainActivity, background).also { installed = it }
+                }
+                AppsScreen(apps, outlook, light, openApp, actions.home)
             }
             screen == Screen.MUSIC -> {
-                val bars = Bars(levels.volume, levels.brightness, levels::changeVolume, levels::changeBrightness)
+                val volume = levels.volume
+                val brightness = levels.brightness
+                val bars = remember(volume, brightness) { Bars(volume, brightness, levels::changeVolume, levels::changeBrightness) }
                 MusicScreen(music, bars, outlook, light, actions)
             }
             screen == Screen.RADIO && radio != null -> {
@@ -406,10 +473,10 @@ class MainActivity : ComponentActivity() {
                     value = null
                     value = hasVoice(this@MainActivity)
                 }
-                val tablet by DeckLinkService.tablet.collectAsState()
+                val tablet by DeckLinkService.tablet.collectAsStateWithLifecycle()
                 SetupScreen(
                     missing, voice,
-                    phone = DeckLinkService.findSource(this)?.name,
+                    phone = (if (isSourceKnown) chosenSource else DeckLinkService.findSource(this))?.name,
                     degrees = tablet.temperatureTenths?.let { Math.floorDiv(it, 10) },
                     mayNameSongs = remember(visit, look) { MusicAccess.isGranted(this) },
                     maySetBrightness = levels.brightness != null,
@@ -432,7 +499,7 @@ class MainActivity : ComponentActivity() {
                 sound.chooseRadio(it)
             }
             Screen.PLACES -> PlacesScreen(
-                places, state.lastFix,
+                places, hasFix = state.lastFix != null, here = { DeckLinkService.state.value.lastFix },
                 save = { lifecycleScope.launch { store.save(it) } },
                 remove = { lifecycleScope.launch { store.remove(it) } },
                 back = { screen = Screen.STATUS },
@@ -442,8 +509,11 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ChooseApp(title: Int, help: Int, none: Int, chosen: String?, choose: (String?) -> Unit) {
-        val apps by produceState<List<InstalledApp>?>(null, visit) { value = installedApps(this@MainActivity) }
-        PlayerScreen(title, help, none, apps, remember(visit) { playerPackages() }, chosen) {
+        // Both asked at once, and shown together: the list of the players is of no use without the apps.
+        val choices by produceState<Pair<List<InstalledApp>, Set<String>>?>(null, visit) {
+            value = withContext(background) { this@MainActivity.playerPackages() }.let { players -> installedApps(this@MainActivity, background) to players }
+        }
+        PlayerScreen(title, help, none, choices?.first, choices?.second.orEmpty(), chosen) {
             choose(it)
             screen = Screen.SETUP
         }
@@ -491,5 +561,8 @@ class MainActivity : ComponentActivity() {
 
         /** Opens the home screen, whatever was on the screen before. */
         internal const val ACTION_HOME = "app.btgpsdeck.deck.HOME"
+
+        /** Where Android is asked for what takes long. Tests run it in place. */
+        internal var background: CoroutineDispatcher = Dispatchers.IO
     }
 }

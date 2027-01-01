@@ -1,18 +1,22 @@
 package app.btgpsdeck.deck.ui
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import app.btgpsdeck.core.Light
 import app.btgpsdeck.deck.PLACE_COLORS
 
 /** The landscape from top to bottom. Words of the driver's screens stand on [sky], [band], [haze] and [far]. */
+@Immutable
 internal class Land(
     val sky: Color, val band: Color, val haze: Color, val far: Color, val hills: Color, val near: Color, val road: Color,
 )
 
 /** A place on the ground, with the large letter that its name begins with. */
+@Immutable
 internal class Cover(val ground: Color, val letter: Color)
 
+@Immutable
 internal class Palette(
     val land: Land,
     val ink: Color,

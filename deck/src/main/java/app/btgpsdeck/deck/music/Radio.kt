@@ -1,5 +1,6 @@
 package app.btgpsdeck.deck.music
 
+import androidx.compose.runtime.Immutable
 import app.btgpsdeck.core.OwnRadio.Trouble
 
 /** How far the chosen radio app lets others in. */
@@ -14,6 +15,7 @@ internal enum class Reach {
     OPEN,
 }
 
+@Immutable
 internal data class Radio(
     /** The name of the app. */
     val name: String,

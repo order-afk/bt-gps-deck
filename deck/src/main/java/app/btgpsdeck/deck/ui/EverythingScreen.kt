@@ -114,11 +114,11 @@ internal fun SideColumn(outlook: Outlook, light: Light, home: () -> Unit) {
             if (outlook.warning) {
                 val plate = Modifier.offset((-10).dp).background(palette.warning).padding(10.dp)
                 Label(stringResource(outlook.title), palette.onWarning, 30.sp, plate, FontWeight.ExtraBold, lineHeight = 1.15.em)
-            } else if (outlook.fix == null) {
+            } else if (!outlook.hasPosition) {
                 Label(stringResource(outlook.title), palette.ink, 34.sp, weight = FontWeight.Bold)
             }
-            if (outlook.fix != null) {
-                Label(speedText(outlook.fix), palette.ink, 108.sp, weight = FontWeight.ExtraBold, maxLines = 1)
+            if (outlook.hasPosition) {
+                Speed(outlook, palette.ink, 108.sp, FontWeight.ExtraBold, lineHeight = 1.25.em)
                 Label(stringResource(R.string.speed_unit), palette.ink, 34.sp, weight = FontWeight.Bold)
             }
         }

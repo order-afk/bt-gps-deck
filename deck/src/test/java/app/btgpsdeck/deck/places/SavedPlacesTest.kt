@@ -1,6 +1,7 @@
 package app.btgpsdeck.deck.places
 
 import app.btgpsdeck.deck.Place
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -20,7 +21,7 @@ class SavedPlacesTest {
     private val home = Place("Ev", 41.0082, 28.9784)
     private val odd = Place("Annem & \"(eski)\" ığüşöç", -33.856784, 151.215297, color = 1)
 
-    private fun open() = SavedPlaces(RuntimeEnvironment.getApplication())
+    private fun open() = SavedPlaces(RuntimeEnvironment.getApplication(), Dispatchers.Unconfined)
 
     @Test
     fun `places are still there after a restart, in the order they were saved`() = runTest {

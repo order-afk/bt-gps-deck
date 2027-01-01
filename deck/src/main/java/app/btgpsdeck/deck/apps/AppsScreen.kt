@@ -42,7 +42,7 @@ internal fun AppsScreen(
                 // Half a row is left at the edge, as a sign that it scrolls.
                 val height = maxHeight / 3.5f
                 LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize()) {
-                    items(apps.orEmpty()) { app ->
+                    items(apps.orEmpty(), key = { it.component }) { app ->
                         Column(
                             Modifier.height(height).clickable(role = Role.Button) { open(app) }.padding(24.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),

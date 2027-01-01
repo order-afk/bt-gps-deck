@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.btgpsdeck.core.Fix
 import app.btgpsdeck.core.Sun
 import app.btgpsdeck.core.sunAt
@@ -103,11 +103,22 @@ private val CLOCK = DateTimeFormatter.ofPattern("HH.mm", Locale.ROOT)
  * Until the first position the area of the last drive counts, and before the very first drive the tablet's own setting.
  */
 @Composable
-internal fun rememberNow(here: Fix?): Now {
+internal fun rememberNow(here: Fix?): Now = rememberNow(here?.let(::areaOf))
+
+/** Whole degrees. That is exact to a few minutes of sunset, and says no more than the region. */
+internal data class Area(val latitude: Int, val longitude: Int)
+
+internal fun areaOf(fix: Fix) = Area(fix.latitude.roundToInt(), fix.longitude.roundToInt())
+
+/** Like the one for a position, for a caller that does not want to be composed again with every position. */
+@Composable
+internal fun rememberNow(present: Area?): Now {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     var utcMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    DisposableEffect(Unit) {
+    // Only while the screen can be seen. Behind another app nobody looks at the clock, and it is read anew at the start.
+    LifecycleStartEffect(Unit) {
+        utcMs = System.currentTimeMillis()
         // Unlike a timer, this also comes at once when the tablet wakes up.
         val onTime = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -119,14 +130,13 @@ internal fun rememberNow(here: Fix?): Now {
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         context.registerReceiver(onTime, changes)
-        onDispose { context.unregisterReceiver(onTime) }
+        onStopOrDispose { context.unregisterReceiver(onTime) }
     }
     val area = remember { LastArea(context) }
-    // Whole degrees. That is exact to a few minutes of sunset, and says no more than the region.
-    val present = here?.let { it.latitude.roundToInt() to it.longitude.roundToInt() }
-    LaunchedEffect(present) { if (present != null) area.save(present) }
+    LaunchedEffect(present) { if (present != null) area.save(present.latitude to present.longitude) }
     return remember(utcMs, present, dark) {
-        val sun = (present ?: area.load())?.let { sunAt(it.first.toDouble(), it.second.toDouble(), utcMs) }
+        val here = present?.let { it.latitude to it.longitude } ?: area.load()
+        val sun = here?.let { sunAt(it.first.toDouble(), it.second.toDouble(), utcMs) }
         Now(CLOCK.format(Instant.ofEpochMilli(utcMs).atZone(ZoneId.systemDefault())), sun ?: if (dark) MIDNIGHT else NOON)
     }
 }

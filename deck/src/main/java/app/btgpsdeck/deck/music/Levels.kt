@@ -38,22 +38,35 @@ internal class Levels(private val context: Context) {
         override fun onChange(selfChange: Boolean) = read()
     }
 
+    /** The values were just read, and nothing was listening since: [start] need not ask again. */
+    private var isFresh = false
+
     init {
         read()
+        isFresh = true
     }
 
-    /** Follows the buttons at the edge of the tablet, and Android's own bars. */
+    /**
+     * Follows the buttons at the edge of the tablet, and Android's own bars. Without a narrower address than all of the
+     * system settings: the keys of a tablet may change the volume there under any name, as it is on the Huawei.
+     */
     fun start() {
         settings.registerContentObserver(Settings.System.CONTENT_URI, true, onChange)
-        read()
+        if (!isFresh) read()
+        isFresh = false
     }
 
-    fun stop() = settings.unregisterContentObserver(onChange)
+    fun stop() {
+        settings.unregisterContentObserver(onChange)
+        isFresh = false
+    }
 
+    /** Any change of the system settings comes here, most of them not ours: the state only changes with a new value. */
     private fun read() {
         val most = audio.getStreamMaxVolume(STREAM)
-        volume = ((audio.getStreamVolume(STREAM) - LEAST_VOLUME).toFloat() / (most - LEAST_VOLUME)).coerceIn(0f, 1f)
-        brightness = if (Settings.System.canWrite(context)) {
+        val level = ((audio.getStreamVolume(STREAM) - LEAST_VOLUME).toFloat() / (most - LEAST_VOLUME)).coerceIn(0f, 1f)
+        if (level != volume) volume = level
+        val shown = if (Settings.System.canWrite(context)) {
             val value = Settings.System.getInt(settings, Settings.System.SCREEN_BRIGHTNESS, MOST_BRIGHTNESS)
             val share = (value - LEAST_BRIGHTNESS).toFloat() / (MOST_BRIGHTNESS - LEAST_BRIGHTNESS)
             // The eye sees the steps between dark ones best, so they get more of the bar.
@@ -61,6 +74,7 @@ internal class Levels(private val context: Context) {
         } else {
             null
         }
+        if (shown != brightness) brightness = shown
     }
 
     fun changeVolume(level: Float) {

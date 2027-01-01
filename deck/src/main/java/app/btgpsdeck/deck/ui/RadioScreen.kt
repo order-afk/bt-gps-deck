@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +35,7 @@ import app.btgpsdeck.deck.music.Radio
 import app.btgpsdeck.deck.music.Reach
 import app.btgpsdeck.deck.music.Station
 
+@Immutable
 internal class RadioActions(
     /** To the radio screen. */
     val show: () -> Unit = {},
@@ -83,6 +85,7 @@ internal fun RadioBlock(radio: Radio, palette: Palette, modifier: Modifier, acti
 }
 
 /** The ground and the ink of what is on, or turns it on. These areas are large, and at night the white of the day would shine. */
+@Immutable
 private class Lit(val ground: Color, val ink: Color)
 
 private fun lit(palette: Palette, light: Light) =

@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ResolveInfo
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -15,6 +16,7 @@ import java.text.Collator
 /** Sharp enough for the list, and small enough for a tablet with many apps and little memory. */
 private const val ICON_PIXELS = 96
 
+@Immutable
 internal class InstalledApp(val name: String, val component: ComponentName, val icon: ImageBitmap)
 
 /** Every app that a home screen would show, in the order of the alphabet of the tablet's language, and without this one. */

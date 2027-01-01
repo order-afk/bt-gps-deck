@@ -6,16 +6,23 @@ import androidx.core.content.edit
 import app.btgpsdeck.deck.PLACE_COLORS
 import app.btgpsdeck.deck.Place
 import app.btgpsdeck.deck.PlaceStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
 private const val KEY = "places"
 
-/** A handful of places, so one small file is enough. Use it from the main thread. */
-class SavedPlaces(context: Context) : PlaceStore {
+/**
+ * A handful of places, so one small file is enough. Reading it for the first time is disk work, so it is done by [io], and
+ * not by whoever collects [places] or saves.
+ */
+class SavedPlaces(context: Context, private val io: CoroutineDispatcher = Dispatchers.IO) : PlaceStore {
     private val preferences = context.getSharedPreferences("places", Context.MODE_PRIVATE)
 
     override val places: Flow<List<Place>> = callbackFlow {
@@ -23,9 +30,9 @@ class SavedPlaces(context: Context) : PlaceStore {
         preferences.registerOnSharedPreferenceChangeListener(listener)
         send(load())
         awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
+    }.flowOn(io)
 
-    override suspend fun save(place: Place) {
+    override suspend fun save(place: Place) = withContext(io) {
         val old = load()
         val known = old.find { it.name == place.name }
         if (known != null) {
@@ -37,7 +44,7 @@ class SavedPlaces(context: Context) : PlaceStore {
         }
     }
 
-    override suspend fun remove(name: String) = store(load().filterNot { it.name == name })
+    override suspend fun remove(name: String) = withContext(io) { store(load().filterNot { it.name == name }) }
 
     private fun load(): List<Place> {
         val saved = JSONArray(preferences.getString(KEY, null) ?: return emptyList())

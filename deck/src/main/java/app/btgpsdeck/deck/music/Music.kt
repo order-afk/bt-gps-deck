@@ -1,9 +1,11 @@
 package app.btgpsdeck.deck.music
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import app.btgpsdeck.core.cover.CoverSeed
 
 /** What a player tells about what it plays. [seed] belongs to [cover]. */
+@Immutable
 internal data class Song(
     val title: String, val artist: String?, val cover: ImageBitmap?, val seed: CoverSeed?, val durationMs: Long?,
 )
@@ -13,6 +15,7 @@ internal data class Progress(val positionMs: Long, val speed: Float, val atMs: L
     fun at(nowMs: Long): Long = positionMs + ((nowMs - atMs) * speed).toLong()
 }
 
+@Immutable
 internal data class Music(
     val playing: Boolean = false,
     /** Play was tapped, and the player has not answered yet. */

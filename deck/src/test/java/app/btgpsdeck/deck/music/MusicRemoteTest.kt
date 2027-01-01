@@ -15,6 +15,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import app.btgpsdeck.core.cover.CoverSeed
 import app.btgpsdeck.deck.eventLog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.emptyFlow
@@ -54,7 +55,7 @@ class MusicRemoteTest {
         override fun knock(packageName: String, key: KeyEvent) = asked.add("$packageName ${key.keyCode}")
         override fun release() = run { released++; Unit }
     }
-    private val remote = MusicRemote(app, waker, { player, to -> moved += player to to }) { player, key -> if (key.action == KeyEvent.ACTION_DOWN) sent += player to key.keyCode }
+    private val remote = MusicRemote(app, waker, { player, to -> moved += player to to }, Dispatchers.Unconfined) { player, key -> if (key.action == KeyEvent.ACTION_DOWN) sent += player to key.keyCode }
 
     @After
     fun tearDown() = remote.stop()

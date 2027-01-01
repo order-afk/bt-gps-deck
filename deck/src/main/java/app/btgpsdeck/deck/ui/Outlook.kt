@@ -27,7 +27,24 @@ internal data class Outlook(
     val warning: Boolean = false,
     /** Null in the fog, so that nobody can show an old position by mistake. */
     val fix: Fix? = null,
-)
+    /**
+     * Instead of [fix], for the screens: the speed that is read only where it is shown, so that no screen is composed
+     * again because a position came. The same function, as long as the position is the same kind of answer.
+     */
+    val speed: (() -> String)? = null,
+) {
+    /** Whether there is a position that may be shown. */
+    val hasPosition: Boolean get() = fix != null || speed != null
+
+    /** Null: no position. Read it in the smallest part of the screen that shows it. */
+    fun speedNow(): String? = speed?.invoke() ?: fix?.let(::speedText)
+}
+
+/** Stands for any position in the state that the screens see: the position itself comes by [Outlook.speed]. */
+private val SOME_POSITION = Fix(0.0, 0.0, null, null, null, 0f, 0)
+
+/** The state without the changing parts of the position, so that it is equal from one position to the next. */
+internal fun DeckState.withoutMovement(): DeckState = if (lastFix == null) this else copy(lastFix = SOME_POSITION)
 
 /** One thing at a time: the tablet's own faults first, then the phone's. [silent]: the phone was given its time. */
 internal fun outlook(state: DeckState, silent: Boolean): Outlook {
@@ -51,8 +68,9 @@ internal fun outlook(state: DeckState, silent: Boolean): Outlook {
     }
 }
 
+/** [state] comes from [withoutMovement]. Whenever there is a position, [speed] tells its speed. */
 @Composable
-internal fun rememberOutlook(state: DeckState): Outlook {
+internal fun rememberOutlook(state: DeckState, speed: () -> String): Outlook {
     val searching = state.phoneName != null && state.signal == SignalState.NO_LINK && !state.bluetoothOff
     val silent by produceState(false, searching) {
         value = false
@@ -61,5 +79,6 @@ internal fun rememberOutlook(state: DeckState): Outlook {
             value = true
         }
     }
-    return outlook(state, silent)
+    val outlook = outlook(state, silent)
+    return if (outlook.fix == null) outlook else outlook.copy(fix = null, speed = speed)
 }
