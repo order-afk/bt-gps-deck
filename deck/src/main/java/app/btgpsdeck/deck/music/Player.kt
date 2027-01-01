@@ -11,6 +11,7 @@ import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import app.btgpsdeck.core.OwnRadio
@@ -107,7 +108,7 @@ internal class Player(
         val cover = metadata?.coverBitmap()
         if (shown == null || cover == null) return
         artJob = scope.launch {
-            val art = withContext(artDispatcher) { cover.toArt() }
+            val art = withContext(artDispatcher) { cover.toArt() } ?: return@launch
             song = shown.copy(cover = art.first, seed = art.second)
             onChange()
         }
@@ -152,9 +153,14 @@ private val PLAYING = setOf(
 
 /** Without the cover: that is a lot of pixels, and comes later. */
 private fun MediaMetadata.toSong(): Song? {
-    // The description knows which of the many titles a player means.
-    val title = description.title?.toString()?.trim().orEmpty().ifEmpty { return null }
-    val artist = getString(MediaMetadata.METADATA_KEY_ARTIST) ?: description.subtitle?.toString()
+    // The description knows which of the many titles a player means. On Android 15+, reading it copies the cover bitmap
+    // and throws if the player already recycled it.
+    val desc = try { description } catch (_: IllegalStateException) { null }
+    val title = (desc?.title ?: getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: getString(MediaMetadata.METADATA_KEY_TITLE))
+        ?.toString()?.trim().orEmpty().ifEmpty { return null }
+    val artist = getString(MediaMetadata.METADATA_KEY_ARTIST)
+        ?: desc?.subtitle?.toString()
+        ?: getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
     return Song(
         title, artist?.trim()?.ifEmpty { null }, null, null,
         getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it > 0 },
@@ -162,15 +168,26 @@ private fun MediaMetadata.toSong(): Song? {
 }
 
 private fun MediaMetadata.coverBitmap(): Bitmap? =
-    (getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: getBitmap(MediaMetadata.METADATA_KEY_ART) ?: description.iconBitmap)
-        ?.takeIf { it.width > 0 && it.height > 0 }
+    (getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: getBitmap(MediaMetadata.METADATA_KEY_ART) ?: try { description.iconBitmap } catch (_: IllegalStateException) { null })
+        ?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
 
-private fun Bitmap.toArt() = asImageBitmap() to seed()
+private fun Bitmap.toArt(): Pair<ImageBitmap, CoverSeed>? {
+    if (isRecycled) return null
+    val seed = seed() ?: return null
+    return asImageBitmap() to seed
+}
 
-private fun Bitmap.seed(): CoverSeed {
-    val readable = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+private fun Bitmap.seed(): CoverSeed? {
+    val readable = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) ?: return null else this
     val size = CoverSeed.SAMPLE_SIZE
     val pixels = IntArray(size * size)
-    readable.scale(size, size).getPixels(pixels, 0, size, 0, 0, size, size)
+    var scaled: Bitmap? = null
+    try {
+        scaled = readable.scale(size, size)
+        scaled.getPixels(pixels, 0, size, 0, 0, size, size)
+    } finally {
+        if (scaled != null && scaled !== readable) scaled.recycle()
+        if (readable !== this) readable.recycle()
+    }
     return CoverSeed.of(pixels)
 }

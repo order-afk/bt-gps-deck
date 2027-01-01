@@ -20,14 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -159,10 +156,10 @@ private fun stateOf(heard: Heard): String {
 private fun Search(favorites: List<Station>, results: Results, actions: StationActions, modifier: Modifier) {
     val colors = LocalColors.current
     val focus = LocalFocusManager.current
-    var name by rememberSaveable { mutableStateOf("") }
+    val name = rememberTextFieldState()
     fun search() {
         focus.clearFocus()
-        actions.search(name)
+        actions.search(name.text.toString())
     }
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -172,15 +169,19 @@ private fun Search(favorites: List<Station>, results: Results, actions: StationA
         item {
             val hint = stringResource(R.string.search_hint)
             BasicTextField(
-                name, { name = it }, Modifier.fillMaxWidth().padding(top = 8.dp).semantics { contentDescription = hint },
-                textStyle = TextStyle(color = colors.ink, fontSize = 20.sp), singleLine = true, cursorBrush = SolidColor(colors.ink),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
-                decorationBox = { field ->
+                state = name,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { contentDescription = hint },
+                textStyle = TextStyle(color = colors.ink, fontSize = 20.sp),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                cursorBrush = SolidColor(colors.ink),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                onKeyboardAction = { search() },
+                decorator = { field ->
                     Box(
                         Modifier.heightIn(min = 64.dp).background(colors.button).padding(horizontal = 20.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (name.isEmpty()) Label(hint)
+                        if (name.text.isEmpty()) Label(hint)
                         field()
                     }
                 },

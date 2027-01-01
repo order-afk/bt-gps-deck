@@ -347,8 +347,10 @@ class MainActivity : ComponentActivity() {
         // The service hears about Bluetooth and the mock location app while this screen is open. It asks Android a lot,
         // so not here: the last answer stays until the next one is there.
         val known by produceState<Set<SetupItem>?>(null, visit, look, state.bluetoothOff, state.sink) {
+            val knownSource = isSourceKnown
+            val source = chosenSource
             value = withContext(background) {
-                missingSettings(this@MainActivity, if (isSourceKnown) chosenSource else DeckLinkService.findSource(this@MainActivity))
+                missingSettings(this@MainActivity, if (knownSource) source else DeckLinkService.findSource(this@MainActivity))
             }
         }
         val missing = known ?: emptySet()
@@ -441,7 +443,7 @@ class MainActivity : ComponentActivity() {
             parkSeconds != null -> ParkingScreen(parkSeconds, light, keepOn)
             screen == Screen.EVERYTHING -> EverythingScreen(outlook, light, places, missing, radio != null, actions)
             screen == Screen.APPS -> {
-                val apps by produceState(installed, packages) {
+                val apps by produceState(installed, packages, visit) {
                     value = installed ?: installedApps(this@MainActivity, background).also { installed = it }
                 }
                 AppsScreen(apps, outlook, light, openApp, actions.home)

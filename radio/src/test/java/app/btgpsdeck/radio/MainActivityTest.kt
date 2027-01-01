@@ -46,6 +46,7 @@ class MainActivityTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
     private val stream = FakeStream()
+    private val realInternet = RadioService.internetOf
     private lateinit var service: ServiceController<RadioService>
 
     /** The screen talks to the real service. */
@@ -64,6 +65,7 @@ class MainActivityTest {
     fun tearDown() {
         service.destroy()
         RadioService.streamOf = { ExoStream(it) }
+        RadioService.internetOf = realInternet
         MainActivity.browser = RadioBrowser()
     }
 
