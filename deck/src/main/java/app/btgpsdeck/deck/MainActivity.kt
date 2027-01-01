@@ -160,17 +160,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         openSetupIfAsked(intent)
         logTablet()
+        val initial = DeckLinkService.state.value
+        val initialState = initial.withoutMovement()
+        val initialArea = initial.lastFix?.let(::areaOf)
+        val initialSpeed = speedOf(initial)
         setContent {
             // Out here, so that no screen starts with an empty list and fills up a moment later.
             val places by store.places.collectAsStateWithLifecycle(emptyList())
             // A position comes every second. Nothing in here is composed again for it: what the screens show of it comes
             // by [speed] and where it is read, and the rest of the state is the same from one position to the next.
             val state by remember { DeckLinkService.state.map { it.withoutMovement() }.distinctUntilChanged() }
-                .collectAsStateWithLifecycle(DeckLinkService.state.value.withoutMovement())
+                .collectAsStateWithLifecycle(initialState)
             val area by remember { DeckLinkService.state.map { it.lastFix?.let(::areaOf) }.distinctUntilChanged() }
-                .collectAsStateWithLifecycle(DeckLinkService.state.value.lastFix?.let(::areaOf))
+                .collectAsStateWithLifecycle(initialArea)
             val speedState = remember { DeckLinkService.state.map(::speedOf).distinctUntilChanged() }
-                .collectAsStateWithLifecycle(speedOf(DeckLinkService.state.value))
+                .collectAsStateWithLifecycle(initialSpeed)
             val speed = remember(speedState) { { speedState.value } }
             val now = rememberNow(area)
             val colors = if (now.sun.light == Light.NIGHT) NIGHT else DAY

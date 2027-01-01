@@ -70,10 +70,11 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
     private fun open() {
         val owner = Owner()
         val sound = SoundRemote(context, scope)
+        val initialSlice = sliceOf(DeckLinkService.state.value)
         val view = ComposeView(context).apply {
             setViewTreeLifecycleOwner(owner)
             setViewTreeSavedStateRegistryOwner(owner)
-            setContent { Buttons(sound) }
+            setContent { Buttons(sound, initialSlice) }
         }
         // It never takes the keyboard or the back button from the map, and only the touches on itself.
         val place = WindowManager.LayoutParams(
@@ -114,9 +115,9 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
     private data class Slice(val hasPosition: Boolean, val area: Area?)
 
     @Composable
-    private fun Buttons(sound: SoundRemote) {
+    private fun Buttons(sound: SoundRemote, initialSlice: Slice) {
         val slice by remember { DeckLinkService.state.map(::sliceOf).distinctUntilChanged() }
-            .collectAsStateWithLifecycle(sliceOf(DeckLinkService.state.value))
+            .collectAsStateWithLifecycle(initialSlice)
         val music by sound.music.music.collectAsState()
         val chosenRadio by sound.radio.radio.collectAsState()
         val source by sound.source.collectAsState()
