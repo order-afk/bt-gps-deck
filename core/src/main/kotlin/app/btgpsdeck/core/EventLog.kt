@@ -43,18 +43,28 @@ class EventLog(
     }
 
     fun read(): String {
-        flush()
-        return try {
-            file.readText()
-        } catch (_: IOException) {
-            ""
+        val done = CountDownLatch(1)
+        var text = ""
+        writer.execute {
+            try {
+                text = try {
+                    file.readText()
+                } catch (_: IOException) {
+                    ""
+                }
+            } finally {
+                done.countDown()
+            }
         }
+        done.await()
+        return text
     }
 
     private fun append(line: String) {
         try {
-            if (file.length() + line.length > MAX_BYTES) {
-                file.writeText(file.readText().takeLast(MAX_BYTES / 2).substringAfter('\n'))
+            val lineBytes = line.toByteArray(Charsets.UTF_8).size
+            if (file.exists() && file.length() + lineBytes > MAX_BYTES) {
+                file.writeText(file.readText().takeLast(MAX_BYTES / 2).substringAfter('\n', ""))
             }
             file.appendText(line)
         } catch (_: IOException) {

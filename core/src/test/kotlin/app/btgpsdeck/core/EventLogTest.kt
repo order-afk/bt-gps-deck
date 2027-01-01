@@ -33,11 +33,38 @@ class EventLogTest {
         val file = File(folder.root, "events.txt")
         val log = EventLog(file, istanbul)
         repeat(5000) { log.add("event $it", nowMs) }
+        log.flush()
         assertTrue("${file.length()} bytes", file.length() <= 64 * 1024)
         val lines = log.read().trim().lines()
         assertTrue(lines.size > 500)
         assertEquals("2026-12-26 14:03:05.120 event 4999", lines.last())
         assertEquals("only whole lines", emptyList<String>(), lines.filterNot { it.startsWith("2026-12-26 ") })
+    }
+
+    @Test
+    fun `concurrent reads during rotation never return corrupt or empty data`() {
+        val file = File(folder.root, "events.txt")
+        val log = EventLog(file, istanbul)
+        log.add("seed", nowMs)
+        log.flush()
+        repeat(200) { i ->
+            log.add("event $i " + "x".repeat(400), nowMs)
+            val content = log.read()
+            assertTrue("read $i must not be empty", content.isNotEmpty())
+            val lines = content.trim().lines()
+            assertEquals("only whole lines on read $i", emptyList<String>(), lines.filterNot { it.startsWith("2026-12-26 ") })
+            assertEquals("2026-12-26 14:03:05.120 event $i " + "x".repeat(400), lines.last())
+        }
+    }
+
+    @Test
+    fun `single event larger than 64 KB written to a new file succeeds safely`() {
+        val file = File(folder.root, "events.txt")
+        val log = EventLog(file, istanbul)
+        val big = "b".repeat(70 * 1024)
+        log.add(big, nowMs)
+        val content = log.read()
+        assertEquals("2026-12-26 14:03:05.120 $big\n", content)
     }
 
     @Test

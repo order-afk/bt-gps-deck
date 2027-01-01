@@ -59,6 +59,11 @@ class Bridge(
         launch { followTheAge() }
         var attempt = 0
         while (true) {
+            if (mutableState.value.bluetoothOff) {
+                bluetoothOn.receive()
+                attempt = 0
+                continue
+            }
             if (talkToPhone()) attempt = 0
             val waitMs = ReconnectPolicy.delayMs(attempt++)
             if (withTimeoutOrNull(waitMs) { bluetoothOn.receive() } != null) attempt = 0
@@ -70,7 +75,7 @@ class Bridge(
         if (on != mutableState.value.bluetoothOff) return
         log(if (on) "Bluetooth on" else "Bluetooth off")
         mutableState.value = mutableState.value.copy(bluetoothOff = !on)
-        if (on) bluetoothOn.trySend(Unit) // Ends the wait for the next try.
+        if (on) bluetoothOn.trySend(Unit) else bluetoothOn.tryReceive() // Ends the wait for the next try.
     }
 
     /** What the sink said without a position. OK only means that the next position is worth a try. */

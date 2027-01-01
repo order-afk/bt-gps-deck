@@ -151,6 +151,26 @@ class BridgeTest {
     }
 
     @Test
+    fun `Bluetooth off stops reconnect attempts until switched on again with reset backoff`() = runTest {
+        val setup = startBridge { reachable = false }
+        pass(7000)
+        assertEquals(listOf(0L, 1000, 3000, 7000), setup.phone.triesAtMs)
+        setup.phone.triesAtMs.clear()
+
+        setup.bridge.onBluetooth(false)
+        pass(60_000)
+        assertTrue("expected 0 attempts while Bluetooth is off", setup.phone.triesAtMs.isEmpty())
+
+        setup.bridge.onBluetooth(true)
+        runCurrent()
+        val resumedAt = currentTime
+        assertEquals(listOf(resumedAt), setup.phone.triesAtMs)
+        // Backoff must be reset to 1 s, 3 s, 7 s.
+        pass(7000)
+        assertEquals(listOf(0L, 1000, 3000, 7000), setup.phone.triesAtMs.map { it - resumedAt })
+    }
+
+    @Test
     fun `Bluetooth that was on all along does not shorten the wait for the next try`() = runTest {
         val setup = startBridge { reachable = false }
         setup.bridge.onBluetooth(true)

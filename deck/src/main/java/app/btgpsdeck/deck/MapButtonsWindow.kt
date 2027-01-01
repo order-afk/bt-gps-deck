@@ -12,7 +12,6 @@ import android.view.WindowManager.LayoutParams.WRAP_CONTENT
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
@@ -118,9 +117,9 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
     private fun Buttons(sound: SoundRemote, initialSlice: Slice) {
         val slice by remember { DeckLinkService.state.map(::sliceOf).distinctUntilChanged() }
             .collectAsStateWithLifecycle(initialSlice)
-        val music by sound.music.music.collectAsState()
-        val chosenRadio by sound.radio.radio.collectAsState()
-        val source by sound.source.collectAsState()
+        val music by sound.music.music.collectAsStateWithLifecycle()
+        val chosenRadio by sound.radio.radio.collectAsStateWithLifecycle()
+        val source by sound.source.collectAsStateWithLifecycle()
         val radio = chosenRadio.takeIf { source == Source.RADIO }
         val now = rememberNow(slice.area)
         // As large as on the deck: see DrivingScreen.

@@ -47,6 +47,7 @@ import app.btgpsdeck.deck.link.SendingPhone
 import app.btgpsdeck.deck.location.TestProviders
 import app.btgpsdeck.deck.music.MusicAccess
 import kotlinx.coroutines.Dispatchers
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,6 +82,11 @@ class MainActivityTest {
         TestProviders.reset()
         shadowOf(adapter).setEnabled(true)
         shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)
+    }
+
+    @After
+    fun tearDown() {
+        MainActivity.background = Dispatchers.IO
     }
 
     private fun pair(address: String, name: String): BluetoothDevice = adapter.getRemoteDevice(address).also {
@@ -477,6 +483,33 @@ class MainActivityTest {
             text("Harita uygulaması").performClick()
             compose.waitForIdle()
             assertEquals(app.getString(R.string.cannot_open_app), ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    @Test
+    fun `apps list refreshes when returning to the deck while Screen_APPS stays open`() {
+        PhoneChoice(app).save("AA:BB:CC:DD:EE:01", "Poco")
+        installOrganicMaps()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            sign(R.string.everything).performClick()
+            openApps()
+            text("Harita uygulaması").assertIsDisplayed()
+
+            it.moveToState(Lifecycle.State.CREATED)
+            val extra = ComponentName("com.example.extra", "Main")
+            val launcher = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+            shadowOf(app.packageManager).addActivityIfNotPresent(extra).nonLocalizedLabel = "Extra App"
+            shadowOf(app.packageManager).addIntentFilterForActivity(extra, launcher)
+            it.moveToState(Lifecycle.State.RESUMED)
+            compose.waitUntil(5000) { compose.onAllNodesWithText("Extra App").fetchSemanticsNodes().isNotEmpty() }
+            text("Extra App").assertIsDisplayed()
+
+            it.moveToState(Lifecycle.State.CREATED)
+            shadowOf(app.packageManager).clearIntentFilterForActivity(extra)
+            shadowOf(app.packageManager).removePackage(extra.packageName)
+            it.moveToState(Lifecycle.State.RESUMED)
+            compose.waitUntil(5000) { compose.onAllNodesWithText("Extra App").fetchSemanticsNodes().isEmpty() }
+            text("Harita uygulaması").assertIsDisplayed()
         }
     }
 

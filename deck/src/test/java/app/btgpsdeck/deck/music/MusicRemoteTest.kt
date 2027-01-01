@@ -313,4 +313,51 @@ class MusicRemoteTest {
         remote.start()
         assertEquals("the access was taken away meanwhile", Music(), remote.music.value)
     }
+
+    @Test
+    fun `recycled album art does not crash and still publishes title without cover`() {
+        grant()
+        val recycled = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).apply { recycle() }
+        player(PlaybackState.STATE_PLAYING, song("Recycled", "Artist", recycled))
+        remote.start()
+        val shown = remote.music.value.song!!
+        assertEquals("Recycled", shown.title)
+        assertEquals("Artist", shown.artist)
+        assertNull(shown.cover)
+        assertNull(shown.seed)
+    }
+
+    @Test
+    fun `pending cover work is cancelled on track skip and stop and never overwrites the newer song`() = runTest {
+        grant()
+        val artDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        val slowRemote = MusicRemote(app, waker, { player, to -> moved += player to to }, artDispatcher) { _, _ -> }
+        try {
+            val red = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFD02030.toInt()) }
+            val blue = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF2030D0.toInt()) }
+            val controller = player(PlaybackState.STATE_PLAYING, song("First", "A", red))
+            slowRemote.start()
+            assertEquals("First", slowRemote.music.value.song!!.title)
+            assertNull(slowRemote.music.value.song!!.cover)
+
+            // Skip to a second track before First's cover finishes.
+            shadowOf(controller).executeOnMetadataChanged(song("Second", "B", blue))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("Second", slowRemote.music.value.song!!.title)
+            testScheduler.advanceUntilIdle()
+            assertEquals("Second", slowRemote.music.value.song!!.title)
+            assertEquals(CoverSeed.ofColor(0xFF2030D0.toInt()).hue, slowRemote.music.value.song!!.seed!!.hue, 1.0)
+
+            // Change to a third track and stop before its cover finishes.
+            shadowOf(controller).executeOnMetadataChanged(song("Third", "C", red))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("Third", slowRemote.music.value.song!!.title)
+            assertNull(slowRemote.music.value.song!!.cover)
+            slowRemote.stop()
+            testScheduler.advanceUntilIdle()
+            assertNull(slowRemote.music.value.song)
+        } finally {
+            slowRemote.stop()
+        }
+    }
 }
