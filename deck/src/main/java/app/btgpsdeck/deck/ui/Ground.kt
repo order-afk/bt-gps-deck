@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -97,11 +98,17 @@ internal fun rememberFitting(text: String, sizes: List<Int>, lineHeight: TextUni
     return remember(text, sizes, room, density) {
         fun measure(size: Int) =
             measurer.measure(text, textStyle(size.sp, FontWeight.ExtraBold, lineHeight), constraints = room, maxLines = 3)
-        val fitting = sizes.firstOrNull {
-            val result = measure(it)
-            result.multiParagraph.intrinsics.minIntrinsicWidth <= room.maxWidth && !result.hasVisualOverflow
-        } ?: sizes.last()
-        fitting to measure(fitting).size.height
+        var last: TextLayoutResult? = null
+        var fitting = sizes.last()
+        for (size in sizes) {
+            val result = measure(size).also { last = it }
+            if (result.multiParagraph.intrinsics.minIntrinsicWidth <= room.maxWidth && !result.hasVisualOverflow) {
+                fitting = size
+                break
+            }
+        }
+        // The last one measured is the one that fits, or else the last size: no need to measure it again.
+        fitting to (last ?: measure(fitting)).size.height
     }
 }
 

@@ -15,16 +15,33 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import app.btgpsdeck.core.OwnRadio
 import app.btgpsdeck.core.cover.CoverSeed
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * An app that plays, as far as it tells. Keeps the last answers, as each question to it would copy its cover again. Android
  * only tells about the ones that it lists, so [onClosed] is for the one that was started here.
  */
 internal class Player(
-    context: Context, val controller: MediaController, onChange: () -> Unit, onClosed: () -> Unit = {},
+    context: Context, val controller: MediaController, private val onChange: () -> Unit,
+    /** Where the cover is copied, scaled and looked at. It is no work for the main thread. */
+    private val artDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    onClosed: () -> Unit = {},
 ) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Only the newest song's cover counts: a cover that is still being read is dropped when the next song comes. */
+    private var artJob: Job? = null
     private var playback: PlaybackState? = controller.playbackState
-    var song: Song? = controller.metadata?.toSong()
+
+    /** The words come at once, the cover a moment later. */
+    var song: Song? = null
         private set
 
     /** The app's own name for what it plays, if it gives one. A station has the same one in the app's list. */
@@ -59,7 +76,7 @@ internal class Player(
         }
 
         override fun onMetadataChanged(metadata: MediaMetadata?) {
-            song = metadata?.toSong()
+            showSong(metadata)
             mediaId = metadata?.mediaId()
             onChange()
         }
@@ -73,10 +90,28 @@ internal class Player(
     }
 
     init {
+        showSong(controller.metadata)
         controller.registerCallback(callback, Handler(Looper.getMainLooper()))
     }
 
-    fun close() = controller.unregisterCallback(callback)
+    fun close() {
+        controller.unregisterCallback(callback)
+        scope.cancel()
+    }
+
+    private fun showSong(metadata: MediaMetadata?) {
+        artJob?.cancel()
+        artJob = null
+        val shown = metadata?.toSong()
+        song = shown
+        val cover = metadata?.coverBitmap()
+        if (shown == null || cover == null) return
+        artJob = scope.launch {
+            val art = withContext(artDispatcher) { cover.toArt() }
+            song = shown.copy(cover = art.first, seed = art.second)
+            onChange()
+        }
+    }
 
     private fun troubleIn(extras: Bundle?): OwnRadio.Trouble? {
         if (controller.packageName != OwnRadio.PACKAGE) return null
@@ -115,20 +150,22 @@ private val PLAYING = setOf(
     PlaybackState.STATE_REWINDING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
 )
 
+/** Without the cover: that is a lot of pixels, and comes later. */
 private fun MediaMetadata.toSong(): Song? {
     // The description knows which of the many titles a player means.
     val title = description.title?.toString()?.trim().orEmpty().ifEmpty { return null }
     val artist = getString(MediaMetadata.METADATA_KEY_ARTIST) ?: description.subtitle?.toString()
-    val cover = (getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: getBitmap(MediaMetadata.METADATA_KEY_ART) ?: description.iconBitmap)
-        ?.takeIf { it.width > 0 && it.height > 0 }
     return Song(
-        title,
-        artist?.trim()?.ifEmpty { null },
-        cover?.asImageBitmap(),
-        cover?.seed(),
+        title, artist?.trim()?.ifEmpty { null }, null, null,
         getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it > 0 },
     )
 }
+
+private fun MediaMetadata.coverBitmap(): Bitmap? =
+    (getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: getBitmap(MediaMetadata.METADATA_KEY_ART) ?: description.iconBitmap)
+        ?.takeIf { it.width > 0 && it.height > 0 }
+
+private fun Bitmap.toArt() = asImageBitmap() to seed()
 
 private fun Bitmap.seed(): CoverSeed {
     val readable = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this

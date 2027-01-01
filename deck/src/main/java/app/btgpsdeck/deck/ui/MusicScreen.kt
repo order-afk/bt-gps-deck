@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.btgpsdeck.core.Light
 import app.btgpsdeck.core.cover.CoverSeed
 import app.btgpsdeck.core.cover.MusicColors
@@ -69,6 +73,7 @@ import app.btgpsdeck.deck.music.Song
 import kotlinx.coroutines.delay
 
 /** What the two tall bars show and change, from 0 to 1. Without a [brightness] its bar is not there. */
+@Immutable
 internal class Bars(
     val volume: Float, val brightness: Float?, val changeVolume: (Float) -> Unit, val changeBrightness: (Float) -> Unit,
 )
@@ -216,11 +221,17 @@ private const val MOVE_WITHIN_MS = 2000L
 /** The finger may be anywhere on the bar or its time. The song moves when it is lifted, not on the way there. */
 @Composable
 private fun SongBar(music: Music, duration: Long, progress: Progress, colors: MusicColors, seek: (Long) -> Unit) {
-    val now by produceState(SystemClock.elapsedRealtime(), progress, music.playing) {
+    // The clock is read only where it is drawn, so the second that passes does not compose the bar again. Behind
+    // another app nobody sees it: it stops with the lifecycle and takes the time anew when the deck is back.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now = produceState(SystemClock.elapsedRealtime(), progress, music.playing, lifecycle) {
         value = SystemClock.elapsedRealtime()
-        while (music.playing) {
-            delay(1000)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             value = SystemClock.elapsedRealtime()
+            while (music.playing) {
+                delay(1000)
+                value = SystemClock.elapsedRealtime()
+            }
         }
     }
     // The next song, or a player that no longer allows it, ends a touch without moving anything.
@@ -240,12 +251,12 @@ private fun SongBar(music: Music, duration: Long, progress: Progress, colors: Mu
         movedFrom = null
     }
     // Until the player tells its new place, so that the bar does not jump back.
-    val position = wanted.takeIf { movedFrom == null || movedFrom == progress } ?: progress.at(now).coerceIn(0, duration)
+    val position = { wanted.takeIf { movedFrom == null || movedFrom == progress } ?: progress.at(now.value).coerceIn(0, duration) }
     val name = stringResource(R.string.song_position)
     val touch = if (!music.canSeek) Modifier else Modifier
         .semantics {
             contentDescription = name
-            progressBarRangeInfo = ProgressBarRangeInfo(position.toFloat(), 0f..duration.toFloat())
+            progressBarRangeInfo = ProgressBarRangeInfo(position().toFloat(), 0f..duration.toFloat())
             setProgress {
                 move(it.toLong().coerceIn(0, duration))
                 true
@@ -272,7 +283,7 @@ private fun SongBar(music: Music, duration: Long, progress: Progress, colors: Mu
             Modifier.fillMaxWidth().height(44.dp).drawBehind {
                 val bar = Size(size.width, 16.dp.toPx())
                 val top = (size.height - bar.height) / 2
-                val x = size.width * position / duration
+                val x = size.width * position() / duration
                 drawRect(Color(colors.track), Offset(0f, top), bar)
                 drawRect(Color(colors.bar), Offset(0f, top), bar.copy(width = x))
                 if (music.canSeek) {
@@ -281,8 +292,14 @@ private fun SongBar(music: Music, duration: Long, progress: Progress, colors: Mu
                 }
             },
         )
-        Label("${timeText(position)} / ${timeText(duration)}", Color(colors.soft), 32.sp, weight = FontWeight.Bold)
+        Elapsed(position, duration, Color(colors.soft))
     }
+}
+
+/** The one part of the song bar that is composed again every second. */
+@Composable
+private fun Elapsed(position: () -> Long, duration: Long, color: Color) {
+    Label("${timeText(position())} / ${timeText(duration)}", color, 32.sp, weight = FontWeight.Bold)
 }
 
 /** Written like the clock: 1.12, or 1.02.45 for the long ones. */

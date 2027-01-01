@@ -71,4 +71,25 @@ class OutlookTest {
         // Live without a position does not happen, but would be a clear sky without a speed.
         assertEquals(Weather.FOG, outlook(live.copy(lastFix = null), silent = false).weather)
     }
+
+    @Test
+    fun `positions that differ only in where the car is give the same state for the screens`() {
+        val next = live.copy(lastFix = fix.copy(latitude = 41.01, longitude = 28.99, ageMs = 7, speedMps = 12f))
+        assertEquals(live.withoutMovement(), next.withoutMovement())
+        assertNull(lost.withoutMovement().lastFix)
+        assertEquals("the outlook is the same too", outlook(live.withoutMovement(), false), outlook(next.withoutMovement(), false))
+    }
+
+    @Test
+    fun `speed is read when it is shown, and a position without one shows dashes`() {
+        var text = "50"
+        val steady = outlook(live.withoutMovement(), silent = false).copy(fix = null, speed = { text })
+        assertEquals(true, steady.hasPosition)
+        assertEquals("50", steady.speedNow())
+        text = "51"
+        assertEquals("the same outlook, a new speed", "51", steady.speedNow())
+        assertEquals("54", outlook(live.copy(lastFix = fix.copy(speedMps = 15f)), false).speedNow())
+        assertEquals("--", outlook(live.copy(lastFix = fix.copy(speedMps = null)), false).speedNow())
+        assertNull(outlook(lost, false).speedNow())
+    }
 }

@@ -46,6 +46,7 @@ import app.btgpsdeck.deck.link.PositionSource
 import app.btgpsdeck.deck.link.SendingPhone
 import app.btgpsdeck.deck.location.TestProviders
 import app.btgpsdeck.deck.music.MusicAccess
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -76,6 +77,7 @@ class MainActivityTest {
 
     @Before
     fun setUp() {
+        MainActivity.background = Dispatchers.Unconfined
         TestProviders.reset()
         shadowOf(adapter).setEnabled(true)
         shadowOf(app).grantPermissions(BLUETOOTH_CONNECT)

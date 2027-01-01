@@ -14,11 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
@@ -26,12 +28,16 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.btgpsdeck.deck.music.Reach
 import app.btgpsdeck.deck.music.SoundRemote
 import app.btgpsdeck.deck.music.Source
+import app.btgpsdeck.deck.ui.Area
 import app.btgpsdeck.deck.ui.MapButtons
+import app.btgpsdeck.deck.ui.areaOf
 import app.btgpsdeck.deck.ui.knobOf
 import app.btgpsdeck.deck.ui.outlook
 import app.btgpsdeck.deck.ui.rememberNow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -49,7 +55,9 @@ private const val FROM_BOTTOM_DP = 16
  */
 internal class MapButtonsWindow(private val context: Context, private val scope: CoroutineScope) {
     private val windows = context.getSystemService(WindowManager::class.java)
-    private val sound = SoundRemote(context, scope)
+
+    /** Only while the buttons are shown: a drive without the permission for them never builds it. */
+    private var sound: SoundRemote? = null
     private var view: ComposeView? = null
     private var owner: Owner? = null
     private var starting: Job? = null
@@ -61,10 +69,12 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
 
     private fun open() {
         val owner = Owner()
+        val sound = SoundRemote(context, scope)
+        val initialSlice = sliceOf(DeckLinkService.state.value)
         val view = ComposeView(context).apply {
             setViewTreeLifecycleOwner(owner)
             setViewTreeSavedStateRegistryOwner(owner)
-            setContent { Buttons() }
+            setContent { Buttons(sound, initialSlice) }
         }
         // It never takes the keyboard or the back button from the map, and only the touches on itself.
         val place = WindowManager.LayoutParams(
@@ -87,37 +97,47 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
         }
         this.view = view
         this.owner = owner
+        this.sound = sound
         sound.start()
     }
 
     private fun close() {
         starting?.cancel()
-        sound.stop()
+        sound?.stop()
+        sound = null
         windows.removeViewImmediate(view)
         owner?.end()
         view = null
         owner = null
     }
 
+    /** What the buttons need of the state, which changes every second. They are composed again only when this does. */
+    private data class Slice(val hasPosition: Boolean, val area: Area?)
+
     @Composable
-    private fun Buttons() {
-        val state by DeckLinkService.state.collectAsState()
+    private fun Buttons(sound: SoundRemote, initialSlice: Slice) {
+        val slice by remember { DeckLinkService.state.map(::sliceOf).distinctUntilChanged() }
+            .collectAsStateWithLifecycle(initialSlice)
         val music by sound.music.music.collectAsState()
         val chosenRadio by sound.radio.radio.collectAsState()
         val source by sound.source.collectAsState()
         val radio = chosenRadio.takeIf { source == Source.RADIO }
-        val now = rememberNow(state.lastFix)
-        val screen = context.resources.displayMetrics
+        val now = rememberNow(slice.area)
         // As large as on the deck: see DrivingScreen.
-        val unit = minOf(screen.widthPixels, screen.heightPixels) / 800f
-        CompositionLocalProvider(LocalDensity provides Density(unit, fontScale = 1f)) {
+        val density = remember {
+            val screen = context.resources.displayMetrics
+            Density(minOf(screen.widthPixels, screen.heightPixels) / 800f, fontScale = 1f)
+        }
+        CompositionLocalProvider(LocalDensity provides density) {
             MapButtons(
-                now.sun.light, hasPosition = outlook(state, silent = false).fix != null,
+                now.sun.light, hasPosition = slice.hasPosition,
                 knob = radio?.let(::knobOf) ?: knobOf(music), ::goHome,
                 turnKnob = if (radio != null) ::toggleRadio else ::toggleMusic,
             )
         }
     }
+
+    private fun sliceOf(state: DeckState) = Slice(outlook(state, silent = false).hasPosition, state.lastFix?.let(::areaOf))
 
     private fun goHome() = context.startActivity(
         Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -125,12 +145,14 @@ internal class MapButtonsWindow(private val context: Context, private val scope:
 
     /** Without an answer it only says so. Guidance may be running, so the map stays in front. */
     private fun toggleMusic() {
+        val sound = sound ?: return
         if (sound.music.music.value.starting) return
         starting = scope.launch { if (!sound.toggleMusic()) say(R.string.music_nothing_over_map) }
     }
 
     /** An app that takes no keys is opened, as there is no other way to switch it off. The driver has tapped on that sign. */
     private fun toggleRadio() {
+        val sound = sound ?: return
         val radio = sound.radio.radio.value
         if (radio == null || radio.starting) return
         if (radio.reach == Reach.OPEN) {

@@ -2,6 +2,7 @@ package app.btgpsdeck.deck.ui
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -9,7 +10,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.unit.dp
 import app.btgpsdeck.core.Light
 import app.btgpsdeck.core.Sun
@@ -30,6 +33,18 @@ private const val ROAD_PATH = "M590 520 C640 498 716 492 700 480 C684 470 640 46
 private fun band(y: Int, wave: Int) =
     "M0 $y C220 ${y - wave} 420 ${y + wave} 660 $y S1080 ${y - wave} 1280 $y V520 H0Z"
 
+/** Read once: a string is a lot of work for a parser, and the shapes never change. */
+private fun nodes(data: String): List<PathNode> = PathParser().parsePathString(data).toNodes()
+
+private val FAR_NODES = nodes(FAR)
+private val HILLS_NODES = nodes(HILLS)
+private val NEAR_NODES = nodes(NEAR)
+private val ROAD_NODES = nodes(ROAD_PATH)
+private val UPPER_NODES = nodes(band(262, 18))
+private val LOWER_NODES = nodes(band(338, 14))
+private val UPPER_EVENING_NODES = nodes(band(330, 18))
+private val LOWER_EVENING_NODES = nodes(band(372, 14))
+
 private val STARS = listOf(
     Offset(560f, 70f), Offset(640f, 190f), Offset(690f, 60f), Offset(900f, 230f), Offset(960f, 70f), Offset(1080f, 200f),
     Offset(1190f, 230f),
@@ -39,6 +54,7 @@ private val STARS = listOf(
 private const val USUAL_HEIGHT = 512f
 
 /** The sun or the moon. */
+@Immutable
 internal class Disc(val x: Float, val y: Float, val radius: Float) {
     /** The mountains are stretched to the screen, so what goes down behind them has to follow. */
     fun inSkyOf(height: Float) = Disc(x, y * height / USUAL_HEIGHT, radius)
@@ -60,9 +76,12 @@ internal fun discOf(sun: Sun, width: Float): Disc {
     return Disc(SUN_FROM_X + way * (width - SUN_TO_RIGHT - SUN_FROM_X), y, if (sun.light == Light.LOW) 70f else 64f)
 }
 
-/** The landscape behind the words. It only shows what is known: no far mountains in the haze, no sun in the fog. */
+/**
+ * The landscape behind the words. It only shows what is known: no far mountains in the haze, no sun in the fog. [sun] is
+ * null where there is none to show. [disc] is for a sun that is put where it is meant to be, whatever the time.
+ */
 @Composable
-internal fun Sky(palette: Palette, light: Light, weather: Weather, disc: ((width: Float) -> Disc)?, modifier: Modifier) {
+internal fun Sky(palette: Palette, light: Light, weather: Weather, sun: Sun?, modifier: Modifier, disc: Disc? = null) {
     val land = palette.land
     // In low light the sky is dark on top and bright at the horizon, so the bright part stays below the words.
     val evening = light == Light.LOW && weather != Weather.FOG
@@ -70,14 +89,14 @@ internal fun Sky(palette: Palette, light: Light, weather: Weather, disc: ((width
         modifier.drawWithCache {
             val unit = 1.dp.toPx()
             val toScreen = Matrix().apply { scale(size.width / WIDTH, size.height / HEIGHT) }
-            fun shape(data: String) = PathParser().parsePathString(data).toPath().apply { transform(toScreen) }
-            val upper = shape(band(if (evening) 330 else 262, 18))
-            val lower = shape(band(if (evening) 372 else 338, 14))
-            val far = shape(FAR)
-            val hills = shape(HILLS)
-            val near = shape(NEAR)
-            val road = shape(ROAD_PATH)
-            val inSky = disc?.invoke(size.width / unit)?.inSkyOf(size.height / unit)
+            fun shape(nodes: List<PathNode>) = nodes.toPath().apply { transform(toScreen) }
+            val upper = shape(if (evening) UPPER_EVENING_NODES else UPPER_NODES)
+            val lower = shape(if (evening) LOWER_EVENING_NODES else LOWER_NODES)
+            val far = shape(FAR_NODES)
+            val hills = shape(HILLS_NODES)
+            val near = shape(NEAR_NODES)
+            val road = shape(ROAD_NODES)
+            val inSky = (disc ?: sun?.let { discOf(it, size.width / unit) })?.inSkyOf(size.height / unit)
             val moon = inSky?.takeIf { light == Light.NIGHT }?.let { crescent(it, unit) }
             onDrawBehind {
                 drawRect(land.sky)

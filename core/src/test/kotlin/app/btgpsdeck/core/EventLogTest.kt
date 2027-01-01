@@ -46,4 +46,21 @@ class EventLogTest {
         log.add("connected", nowMs)
         assertEquals("", log.read())
     }
+
+    @Test
+    fun `lines are written in the order of the calls, off the calling thread`() {
+        val file = File(folder.root, "events.txt")
+        val writing = mutableListOf<Thread>()
+        val log = EventLog(file, istanbul, java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it).also(writing::add) })
+        repeat(200) { log.add("event $it", nowMs) }
+        assertEquals((0 until 200).map { "2026-12-26 14:03:05.120 event $it" }, log.read().trim().lines())
+        assertTrue(writing.none { it === Thread.currentThread() })
+    }
+
+    @Test
+    fun `an executor that runs in place is written at once`() {
+        val file = File(folder.root, "events.txt")
+        EventLog(file, istanbul, { it.run() }).add("connected", nowMs)
+        assertEquals("2026-12-26 14:03:05.120 connected\n", file.readText())
+    }
 }

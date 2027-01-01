@@ -8,6 +8,8 @@ import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import app.btgpsdeck.deck.log
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +36,7 @@ internal class MusicRemote(
     private val context: Context,
     private val waker: PlayerWaker = AndroidPlayerWaker(context),
     private val seek: (MediaController, Long) -> Unit = { player, positionMs -> player.transportControls.seekTo(positionMs) },
+    private val artDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val send: (MediaController, KeyEvent) -> Unit = { player, key -> player.dispatchMediaButtonEvent(key) },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -130,12 +133,12 @@ internal class MusicRemote(
     }
 
     /** Android only tells about the end of the sessions that it lists, and not about the one that was started here. */
-    private fun open(controller: MediaController) = Player(context, controller, ::publish) {
+    private fun open(controller: MediaController) = Player(context, controller, ::publish, artDispatcher = artDispatcher, onClosed = {
         if (controller == woken) {
             letGo()
             follow(active)
         }
-    }
+    })
 
     /** The one that plays, or else the one that Android calls the most important. */
     private fun current(): Player? = players.firstOrNull { it.isPlaying } ?: players.firstOrNull()
